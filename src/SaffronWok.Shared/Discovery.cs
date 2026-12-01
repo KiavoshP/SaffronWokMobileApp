@@ -2,18 +2,20 @@ namespace SaffronWok.Shared;
 
 public sealed record ServiceEvent(
     string Id, string Truck, string Name, string Address, string Hours,
-    bool IsServing, double Latitude, double Longitude);
+    bool IsServing, double Latitude, double Longitude, string? TruckId = null,
+    DateTimeOffset? StartsAt = null, DateTimeOffset? EndsAt = null, string? TimeZone = null,
+    string? VenueName = null, string? VenueNote = null, string? BadgeColor = null);
 
 public sealed record MenuDish(string Name, decimal Price, bool SoldOut = false, string? Category = null,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null, string? DishId = null, string? Description = null);
 
 public sealed record DailySpecial(string EventId, string Title, string Badge, string Tagline, decimal Price,
-    string? PhotoUrl = null);
+    string? PhotoUrl = null, string? DishId = null);
 
 public sealed record DiscoveryBootstrap(IReadOnlyList<ServiceEvent> Events, EventMenu? Menu,
-    IReadOnlyList<DailySpecial> Specials);
+    IReadOnlyList<DailySpecial> Specials, string? SelectedEventId = null);
 
-public sealed record EventMenu(string EventId, string? VenueNote, IReadOnlyList<MenuDish> Dishes);
+public sealed record EventMenu(string EventId, string? VenueNote, IReadOnlyList<MenuDish> Dishes, string Currency = "USD");
 
 public static class EventDistance
 {

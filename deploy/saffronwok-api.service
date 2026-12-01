@@ -1,0 +1,23 @@
+[Unit]
+Description=SaffronWok Mobile API
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=saffronwok-api
+Group=saffronwok-api
+WorkingDirectory=/opt/saffronwok-api/current/app
+ExecStart=/usr/bin/dotnet /opt/saffronwok-api/current/app/SaffronWok.Api.dll
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:5081
+EnvironmentFile=/etc/saffronwok-api/api.env
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

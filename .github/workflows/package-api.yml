@@ -1,0 +1,56 @@
+name: Package EC2 API
+
+on:
+  push:
+    branches: [main, Experiment]
+    paths:
+      - '.github/workflows/package-api.yml'
+      - 'deploy/**'
+      - 'src/SaffronWok.Api/**'
+      - 'src/SaffronWok.Shared/**'
+      - 'global.json'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: Build and verify API archive
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - name: Package and checksum
+        run: |
+          mkdir -p "$RUNNER_TEMP/saffronwok-api"
+          bash deploy/package-api.sh "$RUNNER_TEMP/saffronwok-api/saffronwok-api.tar.gz"
+          cd "$RUNNER_TEMP/saffronwok-api"
+          sha256sum saffronwok-api.tar.gz > saffronwok-api.tar.gz.sha256
+          sha256sum --check --strict saffronwok-api.tar.gz.sha256
+      - name: Smoke-test packaged API
+        run: |
+          stage="$(mktemp -d)"
+          tar -xzf "$RUNNER_TEMP/saffronwok-api/saffronwok-api.tar.gz" -C "$stage"
+          test -s "$stage/deploy/schema.sql"
+          ASPNETCORE_ENVIRONMENT=Production dotnet "$stage/app/SaffronWok.Api.dll" \
+            --urls http://127.0.0.1:5081 > "$stage/api.log" 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true' EXIT
+          if ! curl --fail --silent --show-error --retry 15 --retry-delay 1 \
+              --retry-connrefused --max-time 2 http://127.0.0.1:5081/health; then
+            cat "$stage/api.log"
+            exit 1
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saffronwok-api-ec2
+          path: |
+            ${{ runner.temp }}/saffronwok-api/saffronwok-api.tar.gz
+            ${{ runner.temp }}/saffronwok-api/saffronwok-api.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

@@ -1,10 +1,14 @@
 using System.Threading.RateLimiting;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 using SaffronWok.Api.Accounts;
+using SaffronWok.Api.Catalog;
 using SaffronWok.Api.Verification;
 using SaffronWok.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
+var useSaffPosCatalog = SaffPosCatalog.Register(builder);
+CatalogCache.Register(builder.Services);
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -30,21 +34,63 @@ var workerToken = builder.Configuration["SmsQueue:WorkerToken"];
 if (workerToken is not null && (key is null || Convert.FromBase64String(workerToken).Length < 32))
     throw new InvalidOperationException("SMS queue configuration requires the verification database and a Base64 worker token of at least 32 random bytes.");
 
+var useReverseProxy = builder.Configuration.GetValue<bool>("ReverseProxy:Enabled");
+if (useReverseProxy)
+{
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+        options.ForwardLimit = 1;
+    });
+}
+
 var app = builder.Build();
+if (useReverseProxy)
+    app.UseForwardedHeaders();
 app.UseRateLimiter();
+app.UseOutputCache();
 
 app.MapGet("/health", () => Results.Ok());
-
-if (app.Environment.IsDevelopment())
+app.MapGet("/health/ready", async (HttpContext context, CancellationToken cancellation) =>
 {
-    app.MapGet("/api/bootstrap", (string? eventId) =>
+    var database = context.RequestServices.GetService<NpgsqlDataSource>();
+    if (database is null)
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+
+    using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellation);
+    timeout.CancelAfter(TimeSpan.FromSeconds(3));
+    try
+    {
+        await using var command = database.CreateCommand("""
+            SELECT to_regclass('phone_verification_challenges') IS NOT NULL
+                AND to_regclass('phone_verification_receipts') IS NOT NULL
+                AND to_regclass('phone_verification_sms_queue') IS NOT NULL
+                AND to_regclass('customers') IS NOT NULL
+                AND to_regclass('customer_sessions') IS NOT NULL
+            """);
+        return await command.ExecuteScalarAsync(timeout.Token) is true
+            ? Results.Ok()
+            : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+    catch (Exception exception) when (exception is NpgsqlException or OperationCanceledException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+});
+
+if (useSaffPosCatalog)
+    SaffPosCatalog.Map(app);
+else if (app.Environment.IsDevelopment())
+{
+    var catalog = app.MapGroup("/api").CacheCatalog();
+    catalog.MapGet("/bootstrap", (string? eventId) =>
     {
         eventId ??= DevelopmentCatalog.Events.FirstOrDefault(item => item.IsServing)?.Id;
         var menu = eventId is null ? null : DevelopmentCatalog.Menus.GetValueOrDefault(eventId);
-        return Results.Ok(new DiscoveryBootstrap(DevelopmentCatalog.Events, menu, DevelopmentCatalog.Specials));
+        return Results.Ok(new DiscoveryBootstrap(DevelopmentCatalog.Events, menu, DevelopmentCatalog.Specials, menu?.EventId));
     });
-    app.MapGet("/api/events", () => Results.Ok(DevelopmentCatalog.Events));
-    app.MapGet("/api/events/{eventId}/menu", (string eventId) =>
+    catalog.MapGet("/events", () => Results.Ok(DevelopmentCatalog.Events));
+    catalog.MapGet("/events/{eventId}/menu", (string eventId) =>
         DevelopmentCatalog.Menus.TryGetValue(eventId, out var menu)
             ? Results.Ok(menu)
             : Results.NotFound());
