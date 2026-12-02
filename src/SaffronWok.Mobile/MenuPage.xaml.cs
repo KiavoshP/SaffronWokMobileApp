@@ -12,6 +12,7 @@ public sealed partial class MenuPage : ContentPage
     private string? category;
     private MenuDishCard? pendingHighlight;
     private bool visible;
+    private bool openingLocations;
 
     internal MenuPage(DiscoveryCatalog catalog)
     {
@@ -137,6 +138,10 @@ public sealed partial class MenuPage : ContentPage
 
     private async void LocationClicked(object? sender, EventArgs args)
     {
+        if (openingLocations || Navigation.ModalStack.Count > 0)
+            return;
+
+        openingLocations = true;
         try
         {
             var events = await catalog.GetEventsAsync();
@@ -146,16 +151,65 @@ public sealed partial class MenuPage : ContentPage
                 return;
             }
 
-            var labels = events.Select(item => $"{item.Name} · {item.Truck}").ToArray();
-            var choice = await DisplayActionSheetAsync("Choose pickup location", "Cancel", null, labels);
-            var index = Array.IndexOf(labels, choice);
-            if (index >= 0)
-                await SelectAsync(events[index]);
+            await ShowLocationPickerAsync(events);
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
             summary.Text = "Locations could not load. Try again.";
         }
+        finally
+        {
+            openingLocations = false;
+        }
+    }
+
+    private Task ShowLocationPickerAsync(IReadOnlyList<ServiceEvent> events)
+    {
+        var picker = new ContentPage { Title = "Choose pickup location" };
+        var heading = new Label { Text = picker.Title, FontSize = 24, FontFamily = "InterExtraBold" };
+        SemanticProperties.SetHeadingLevel(heading, SemanticHeadingLevel.Level1);
+        var cancel = new Button { Text = "Cancel" };
+        var rows = new VerticalStackLayout { Spacing = 12 };
+        var closing = false;
+
+        async Task CloseAsync(ServiceEvent? choice)
+        {
+            if (closing || Navigation.ModalStack.LastOrDefault() != picker)
+                return;
+
+            closing = true;
+            await Navigation.PopModalAsync();
+            if (choice is not null)
+                await SelectAsync(choice);
+        }
+
+        cancel.Clicked += async (_, _) => await CloseAsync(null);
+        foreach (var item in events)
+        {
+            var isSelected = item.Id == selected?.Id;
+            var row = new Button
+            {
+                Text = $"{item.VenueName ?? item.Name}\n{item.Truck} · {EventSchedule.Label(item)}\n{item.Address}",
+                HorizontalOptions = LayoutOptions.Fill,
+                LineBreakMode = LineBreakMode.WordWrap,
+                Padding = new Thickness(16, 12),
+                CornerRadius = 16,
+                BorderWidth = isSelected ? 2 : 1,
+                BorderColor = AppShell.ThemeColor(isSelected ? "AccentAmber" : "TextMuted"),
+                BackgroundColor = AppShell.ThemeColor("BgSurface")
+            };
+            if (isSelected)
+                SemanticProperties.SetHint(row, "Current pickup location.");
+            row.Clicked += async (_, _) => await CloseAsync(item);
+            rows.Children.Add(row);
+        }
+
+        var content = new Grid { Padding = 16, RowSpacing = 16, RowDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) } };
+        content.Add(heading);
+        content.Add(new ScrollView { Content = rows }, row: 1);
+        content.Add(cancel, row: 2);
+        picker.Content = content;
+        return Navigation.PushModalAsync(picker);
     }
 
     private async void RefreshMenu(object? sender, EventArgs args)

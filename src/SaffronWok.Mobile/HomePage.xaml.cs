@@ -104,12 +104,6 @@ public sealed partial class HomePage : ContentPage
         if (e.Parameter is DailySpecialModel special)
             await openMenu(special.Event, special.Special);
     }
-
-    private async void SpecialClicked(object? sender, EventArgs e)
-    {
-        if (sender is Button { CommandParameter: DailySpecialModel special })
-            await openMenu(special.Event, special.Special);
-    }
 }
 
 internal sealed record DailySpecialModel(DailySpecial Special, ServiceEvent Event)

@@ -130,26 +130,10 @@
                                                 <Label Text="{Binding Tagline}" IsVisible="{Binding HasTagline}" FontSize="12" TextColor="#E6FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
 
-                                            <!-- Price & CTA -->
-                                            <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                                                <VerticalStackLayout VerticalOptions="Center" IsVisible="{Binding HasPrice}">
-                                                    <Label Text="STARTING AT" FontSize="10" FontAttributes="Bold" TextColor="#BFFFFFFF" />
-                                                    <Label Text="{Binding Price, StringFormat='${0:F2}'}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                                                </VerticalStackLayout>
-                                                <Button
-                                                    Grid.Column="1"
-                                                    Text="View menu  ›"
-                                                    Clicked="SpecialClicked"
-                                                    CommandParameter="{Binding .}"
-                                                    BackgroundColor="{StaticResource TextPrimary}"
-                                                    TextColor="{StaticResource TextOnAccent}"
-                                                    FontAttributes="Bold"
-                                                    FontSize="12"
-                                                    CornerRadius="12"
-                                                    HeightRequest="40"
-                                                    Padding="16,0"
-                                                    VerticalOptions="End" />
-                                            </Grid>
+                                            <VerticalStackLayout Grid.Row="1" Margin="0,8,0,0" IsVisible="{Binding HasPrice}">
+                                                <Label Text="STARTING AT" FontSize="10" FontAttributes="Bold" TextColor="#BFFFFFFF" />
+                                                <Label Text="{Binding Price, StringFormat='${0:F2}'}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
+                                            </VerticalStackLayout>
                                         </Grid>
                                     </Grid>
                                 </DataTemplate>

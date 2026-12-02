@@ -11,7 +11,10 @@
         StrokeThickness="1"
         StrokeShape="RoundRectangle 16"
         Padding="12">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+        <Border.GestureRecognizers>
+            <TapGestureRecognizer Tapped="SwitchTapped" />
+        </Border.GestureRecognizers>
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10" InputTransparent="True">
             <VerticalStackLayout Spacing="2" VerticalOptions="Center">
                 <HorizontalStackLayout Spacing="6" VerticalOptions="Center">
                     <BoxView
@@ -45,9 +48,6 @@
                 StrokeShape="RoundRectangle 12"
                 Padding="10,7"
                 VerticalOptions="Center">
-                <Border.GestureRecognizers>
-                    <TapGestureRecognizer Tapped="SwitchTapped" />
-                </Border.GestureRecognizers>
                 <Label
                     Text="⇄ Switch"
                     FontSize="11"
