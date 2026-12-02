@@ -81,6 +81,7 @@ public sealed partial class AppShell : Shell
         var cart = new Button
         {
             Text = "Cart",
+            IsVisible = false, // Show when in-app ordering is available.
             FontSize = 12,
             VerticalOptions = LayoutOptions.Center
         };
