@@ -83,11 +83,11 @@
                             HorizontalScrollBarVisibility="Never"
                             VerticalScrollBarVisibility="Never"
                             Loop="True"
-                            HeightRequest="328"
+                            HeightRequest="384"
                             PeekAreaInsets="0">
                             <CarouselView.ItemTemplate>
                                 <DataTemplate x:DataType="models:DailySpecialModel">
-                                    <Grid RowDefinitions="152,*" RowSpacing="0">
+                                    <Grid RowDefinitions="2*,*" RowSpacing="0">
                                         <Grid.GestureRecognizers>
                                             <TapGestureRecognizer Tapped="SpecialTapped" CommandParameter="{Binding .}" />
                                         </Grid.GestureRecognizers>
@@ -124,16 +124,16 @@
                                             </FlexLayout>
                                         </Grid>
 
-                                        <Grid Grid.Row="1" Padding="16,10,16,14" RowDefinitions="*,Auto">
+                                        <Grid Grid.Row="1" Padding="16,8" RowDefinitions="*,Auto">
                                             <VerticalStackLayout Spacing="5" VerticalOptions="Center">
                                                 <Label Text="{Binding Title}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" MaxLines="2" />
                                                 <Label Text="{Binding Tagline}" IsVisible="{Binding HasTagline}" FontSize="12" TextColor="#E6FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
 
-                                            <VerticalStackLayout Grid.Row="1" Margin="0,8,0,0" IsVisible="{Binding HasPrice}">
-                                                <Label Text="STARTING AT" FontSize="10" FontAttributes="Bold" TextColor="#BFFFFFFF" />
+                                            <HorizontalStackLayout Grid.Row="1" Margin="0,4,0,0" Spacing="6" IsVisible="{Binding HasPrice}">
+                                                <Label Text="STARTING AT" VerticalOptions="Center" FontSize="10" FontAttributes="Bold" TextColor="#BFFFFFFF" />
                                                 <Label Text="{Binding Price, StringFormat='${0:F2}'}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
-                                            </VerticalStackLayout>
+                                            </HorizontalStackLayout>
                                         </Grid>
                                     </Grid>
                                 </DataTemplate>
