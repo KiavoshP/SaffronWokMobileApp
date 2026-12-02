@@ -1,5 +1,4 @@
 using Microsoft.Maui.ApplicationModel;
-using Microsoft.Maui.Devices.Sensors;
 using SaffronWok.Shared;
 
 namespace SaffronWok.Mobile;
@@ -8,11 +7,11 @@ public sealed partial class EventPage : ContentPage
 {
     private readonly DiscoveryCatalog catalog;
     private readonly Func<ServiceEvent, Task> openMenu;
-    private Location? deviceLocation;
     private bool loading;
-    private string? truckFilter;
     private string? selectedId;
+    /* Embedded map fields deferred with the XAML section.
     private IReadOnlyList<ServiceEvent> mappedEvents = [];
+    */
 
     internal EventPage(DiscoveryCatalog catalog, Func<ServiceEvent, Task> openMenu)
     {
@@ -29,24 +28,6 @@ public sealed partial class EventPage : ContentPage
 
     private async void RefreshClicked(object? sender, EventArgs args) => await LoadAsync(refresh: true);
 
-    private async void LocateClicked(object? sender, EventArgs args)
-    {
-        try
-        {
-            deviceLocation = await Geolocation.Default.GetLocationAsync(
-                new GeolocationRequest(GeolocationAccuracy.Medium, TimeSpan.FromSeconds(10)));
-        }
-        catch (Exception exception) when (exception is PermissionException or FeatureNotSupportedException
-            or FeatureNotEnabledException or OperationCanceledException)
-        {
-            deviceLocation = null;
-        }
-
-        RenderEvents();
-        if (deviceLocation is null)
-            Status("Location is unavailable. You can still browse all events.");
-    }
-
     private async Task LoadAsync(bool refresh = false)
     {
         if (loading)
@@ -55,13 +36,15 @@ public sealed partial class EventPage : ContentPage
         loading = true;
         try
         {
+            retryEvents.IsVisible = false;
             Status("Loading events…");
             await catalog.GetEventsAsync(refresh);
             RenderEvents();
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
-            Status("Events could not load. Try refreshing.");
+            Status("Events could not load.");
+            retryEvents.IsVisible = true;
         }
         finally
         {
@@ -76,80 +59,14 @@ public sealed partial class EventPage : ContentPage
         var liveCount = events.Where(item => item.IsServing).Select(item => item.Truck).Distinct().Count();
         serviceCount.Text = liveCount == 1 ? "1 location live" : $"{liveCount} locations live";
         Status(events.Count == 0 ? "No events are currently listed." : null);
-        RenderNearbySuggestions(events);
-        RenderLocator(events);
-    }
-
-    private void RenderNearbySuggestions(IReadOnlyList<ServiceEvent> events)
-    {
-        nearbySuggestions.Children.Clear();
-        nearbySuggestions.IsVisible = false;
-        if (deviceLocation is not { } location || events.Count == 0)
-            return;
-
-        var suggestions = EventSuggestions.Find(events, location.Latitude, location.Longitude).ToArray();
-        if (suggestions.Length == 0)
+        foreach (var item in events.OrderByDescending(item => item.Id == selectedId)
+                     .ThenByDescending(item => item.IsServing))
         {
-            Status("No events within 5 miles. You can still browse all events.");
-            return;
-        }
-
-        nearbySuggestions.IsVisible = true;
-        nearbySuggestions.Children.Add(new Label { Text = "Nearby stops · within 5 miles", FontFamily = "InterBold" });
-        foreach (var suggestion in suggestions)
-        {
-            var item = suggestion.Event;
-            var service = EventSchedule.Label(item);
-            var button = new Button { Text = $"{item.Name} · {service} · {suggestion.Miles:0.0} mi" };
-            button.Clicked += (_, _) => FocusEvent(item);
-            nearbySuggestions.Children.Add(button);
+            eventsPanel.Children.Add(CreateEventCard(item));
         }
     }
 
-    private void RenderLocator(IReadOnlyList<ServiceEvent> allEvents)
-    {
-        truckFilters.Children.Clear();
-        selectedEventPanel.Children.Clear();
-        mappedEvents = [];
-        mapPins.Children.Clear();
-        truckFilters.IsVisible = mapCard.IsVisible = allEvents.Count > 0;
-        if (allEvents.Count == 0)
-            return;
-
-        var trucks = allEvents.Select(item => item.Truck).Distinct().Order().ToArray();
-        if (truckFilter is not null && !trucks.Contains(truckFilter))
-            truckFilter = null;
-
-        foreach (var truck in new string?[] { null }.Concat(trucks))
-        {
-            var filter = new Button { Text = truck ?? "All Trucks", FontSize = 11, Padding = new Thickness(8, 4) };
-            if (truck == truckFilter)
-                filter.Style = (Style)Application.Current!.Resources["PrimaryButton"];
-            filter.Clicked += (_, _) => { truckFilter = truck; RenderEvents(); };
-            truckFilters.Children.Add(filter);
-        }
-
-        var events = allEvents.Where(item => truckFilter is null || item.Truck == truckFilter)
-            .OrderByDescending(item => item.IsServing).ToArray();
-        var selectedEvent = events.FirstOrDefault(item => item.Id == selectedId) ?? events[0];
-        selectedId = selectedEvent.Id;
-        selectedEventPanel.Children.Add(CreateEventCard(selectedEvent));
-
-        mappedEvents = events;
-        RenderPins();
-        foreach (var item in events)
-        {
-            var row = new Button
-            {
-                Text = $"{item.Name} · {item.Truck}\n{EventSchedule.Label(item)}",
-                FontSize = 12,
-                HorizontalOptions = LayoutOptions.Fill
-            };
-            row.Clicked += (_, _) => SelectEvent(item);
-            eventsPanel.Children.Add(row);
-        }
-    }
-
+    /* Embedded map rendering deferred with the XAML section.
     private void MapSizeChanged(object? sender, EventArgs args) => RenderPins();
 
     private void RenderPins()
@@ -185,7 +102,7 @@ public sealed partial class EventPage : ContentPage
     {
         if (stops.Count == 1)
         {
-            SelectEvent(stops[0]);
+            FocusEvent(stops[0]);
             return;
         }
 
@@ -194,16 +111,12 @@ public sealed partial class EventPage : ContentPage
         var selected = await DisplayActionSheetAsync("Choose a stop", "Cancel", null, labels);
         var index = Array.IndexOf(labels, selected);
         if (index >= 0)
-            SelectEvent(stops[index]);
+            FocusEvent(stops[index]);
     }
+
+    */
 
     internal void FocusEvent(ServiceEvent item)
-    {
-        truckFilter = null;
-        SelectEvent(item);
-    }
-
-    private void SelectEvent(ServiceEvent item)
     {
         selectedId = item.Id;
         RenderEvents();

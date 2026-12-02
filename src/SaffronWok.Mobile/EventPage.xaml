@@ -17,13 +17,9 @@
                 <Label x:Name="headline" Text="Food Truck Locator" FontSize="26" FontFamily="InterExtraBold"
                        SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="serviceCount" TextColor="{StaticResource AccentEmeraldSoft}" FontFamily="InterBold" />
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                    <Button Text="Find nearby events" Style="{StaticResource PrimaryButton}" Clicked="LocateClicked" />
-                    <Button Grid.Column="1" Text="Refresh events" Clicked="RefreshClicked" />
-                </Grid>
                 <Label x:Name="status" TextColor="{StaticResource TextMuted}" IsVisible="False" />
-                <VerticalStackLayout x:Name="nearbySuggestions" IsVisible="False" Spacing="6" />
-                <HorizontalStackLayout x:Name="truckFilters" IsVisible="False" Spacing="6" />
+                <Button x:Name="retryEvents" Text="Retry loading events" Clicked="RefreshClicked" IsVisible="False" />
+                <!-- Embedded map deferred to a later release.
                 <Border x:Name="mapCard" IsVisible="False" Stroke="{StaticResource BorderStrongBrush}"
                         BackgroundColor="{StaticResource BgSurfaceElevated}" StrokeShape="RoundRectangle 24">
                     <Grid RowDefinitions="Auto,156">
@@ -43,7 +39,7 @@
                         </Grid>
                     </Grid>
                 </Border>
-                <VerticalStackLayout x:Name="selectedEventPanel" />
+                -->
                 <VerticalStackLayout x:Name="eventsPanel" Spacing="12" />
             </VerticalStackLayout>
         </ScrollView>
