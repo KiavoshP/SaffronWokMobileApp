@@ -14,7 +14,7 @@ The sample catalog is enabled only in Development. Use `GET /api/bootstrap` for 
 
 ## Run the mobile app
 
-Install the .NET MAUI Android workload and Android SDK for Android development. For iOS and iPad, use a Mac with the iOS MAUI workload and compatible Xcode. In your IDE, run `src/SaffronWok.Mobile` on a simulator or emulator. The local API address is `http://10.0.2.2:5000` for Android Emulator and `http://localhost:5000` for iOS Simulator. On a physical Android device, the app uses `http://127.0.0.1:5000`. Connect over USB and run `adb reverse tcp:5000 tcp:5000` while the API is running on the host. Android's cleartext exceptions are limited to the emulator host alias and the device loopback address. For an Android-only CLI build, pass `-f net10.0-android -p:SaffronWokMobileTargetFramework=net10.0-android`. This applies the framework selection to the Mobile project while restoring Shared for plain .NET.
+Install the .NET MAUI Android workload and Android SDK for Android development. For iOS and iPad, use a Mac with the iOS MAUI workload and compatible Xcode. Run `src/SaffronWok.Mobile` in your IDE on a simulator, emulator, or Android device. Debug and Release use `https://api.saffronwok.com/` by default. For local development, build Debug with `-p:SaffronWokUseLocalApi=true`. With local API mode, the API address is `http://10.0.2.2:5000` for Android Emulator and `http://localhost:5000` for iOS Simulator. In local API mode on a physical Android device, the app uses `http://127.0.0.1:5000`. Connect over USB and run `adb reverse tcp:5000 tcp:5000` while the API is running on the host. Android's cleartext exceptions are limited to the emulator host alias and the device loopback address. For an Android-only CLI build, pass `-f net10.0-android -p:SaffronWokMobileTargetFramework=net10.0-android`. This applies the framework selection to the Mobile project while restoring Shared for plain .NET.
 
 ## POS integration
 
@@ -62,14 +62,32 @@ Poll in batches sized to the worker's available sending capacity. Acknowledge on
 
 ## Offline UI preview on Experiment
 
-Debug builds on `Experiment` open the offline demo by default, including when launched from Visual Studio. For an attached Android phone, run this from PowerShell at the repository root:
+Build Debug with `-p:SaffronWokDemo=true` to open the offline demo. For an attached Android phone, run this from PowerShell at the repository root:
 
 ```powershell
-dotnet build .\src\SaffronWok.Mobile -c Debug -f net10.0-android -r android-arm64 -p:SaffronWokMobileTargetFramework=net10.0-android -t:Run
+dotnet build .\src\SaffronWok.Mobile -c Debug -f net10.0-android -r android-arm64 -p:SaffronWokMobileTargetFramework=net10.0-android -p:SaffronWokDemo=true -t:Run
 ```
 
-The header displays **DEMO**. Home, Menu, and Locator use sample events and dishes. Open **User → Open sample profile** for example active orders and history. Rewards shows a sample balance and perks. Cart shows a read-only example total. This mode needs no API, database, USB forwarding, or SMS. Release builds use the API, and pass `-p:SaffronWokDemo=false` to connect a Debug build to the API.
+The header displays **DEMO**. Home, Menu, and Locator use sample events and dishes. Open **User → Open sample profile** for example active orders and history. Rewards shows a sample balance and perks. Cart shows a read-only example total. This mode needs no API, database, USB forwarding, or SMS. Omit the demo option to use the API.
 
 Featured specials open their event's menu, scroll to the matching dish, and briefly highlight its card. Nearby event suggestions leave the current menu selection in place. The demo profile refreshes its active order list on a 10-second timer while User is visible. Live order polling depends on the customer-scoped SaffPOS integration.
 
 Menu dishes and featured specials accept an optional `photoUrl` in their API responses. Use an absolute HTTPS URL for the dish image. Both layouts reserve photo space and display a SaffronWok emblem when the response has no image.
+
+For EC2 deployment, see [the API packaging and deployment guide](deploy/README.md).
+
+## Catalog and photo caching
+
+Public bootstrap, event, and per-event menu responses are cached by the API for
+30 seconds. A response-content ETag lets the app revalidate with
+`If-None-Match` and reuse its local copy on `304 Not Modified`. Changes from
+SaffPOS are visible after the freshness window and the next revalidation.
+Catalog snapshots are stored in the phone's cache directory. On a connection
+failure or server error, the app can reuse a snapshot last confirmed within
+24 hours. Availability in an offline snapshot may be out of date. An explicit
+404 evicts the saved menu.
+
+Photos load directly from their HTTPS URLs and use the platform image cache for
+up to 24 hours. Publish a new URL when replacing a photo to update clients
+as soon as they refresh the catalog. Account and SMS queue endpoints are
+outside the public catalog cache.

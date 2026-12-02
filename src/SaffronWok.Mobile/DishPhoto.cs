@@ -4,6 +4,6 @@ internal static class DishPhoto
 {
     public static ImageSource? FromUrl(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var uri) && uri.Scheme == Uri.UriSchemeHttps
-            ? ImageSource.FromUri(uri)
+            ? new UriImageSource { Uri = uri, CachingEnabled = true, CacheValidity = TimeSpan.FromHours(24) }
             : null;
 }

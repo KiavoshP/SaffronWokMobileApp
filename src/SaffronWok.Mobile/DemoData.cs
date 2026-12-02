@@ -14,11 +14,11 @@ internal static class DemoData
     public static CustomerProfile Customer { get; } =
         new(Guid.Parse("db5a665a-068b-41c8-90bd-36f2a60534e1"), "Maya Rostami", "+14045550123");
 
-    private static readonly MenuDish Chicken = new("Saffron Chicken Kebab", 14.50m, Category: "Skewers");
-    private static readonly MenuDish Beef = new("Lemongrass Beef Skewer", 16.00m, Category: "Skewers");
-    private static readonly MenuDish Pork = new("Charcoal Grilled Pork", 14.00m, Category: "Skewers");
-    private static readonly MenuDish Veggie = new("Veggie & Torshi Plate", 12.50m, Category: "Vegetarian");
-    private static readonly MenuDish Jade = new("Zesty Jade Combo Plate", 19.50m, Category: "Platters");
+    private static readonly MenuDish Chicken = new("Saffron Chicken Kebab", 14.50m, Category: "Skewers", DishId: "chicken");
+    private static readonly MenuDish Beef = new("Lemongrass Beef Skewer", 16.00m, Category: "Skewers", DishId: "beef");
+    private static readonly MenuDish Pork = new("Charcoal Grilled Pork", 14.00m, Category: "Skewers", DishId: "pork");
+    private static readonly MenuDish Veggie = new("Veggie & Torshi Plate", 12.50m, Category: "Vegetarian", DishId: "veggie");
+    private static readonly MenuDish Jade = new("Zesty Jade Combo Plate", 19.50m, Category: "Platters", DishId: "jade");
 
     public static IReadOnlyDictionary<string, EventMenu> Menus { get; } = new Dictionary<string, EventMenu>
     {
@@ -41,10 +41,10 @@ internal static class DemoData
         ],
         Menus["sample-market"],
         [
-            new("sample-market", Chicken.Name, "CHEF’S PICK", "Saffron-marinated chicken fresh off the charcoal.", Chicken.Price),
-            new("sample-taproom", Beef.Name, "FAN FAVORITE", "Charcoal-seared beef with bright lemongrass.", Beef.Price),
-            new("sample-market", Jade.Name, "LIMITED DROP", "A generous platter with herbs and a hint of smoke.", Jade.Price),
-            new("sample-taproom", Pork.Name, "SMOKY CLASSIC", "Crisp edges and tender charcoal-grilled pork.", Pork.Price)
+            new("sample-market", Chicken.Name, "CHEF’S PICK", "Saffron-marinated chicken fresh off the charcoal.", Chicken.Price, DishId: Chicken.DishId),
+            new("sample-taproom", Beef.Name, "FAN FAVORITE", "Charcoal-seared beef with bright lemongrass.", Beef.Price, DishId: Beef.DishId),
+            new("sample-market", Jade.Name, "LIMITED DROP", "A generous platter with herbs and a hint of smoke.", Jade.Price, DishId: Jade.DishId),
+            new("sample-taproom", Pork.Name, "SMOKY CLASSIC", "Crisp edges and tender charcoal-grilled pork.", Pork.Price, DishId: Pork.DishId)
         ]);
 
     public static IReadOnlyList<DemoLine> Cart { get; } =

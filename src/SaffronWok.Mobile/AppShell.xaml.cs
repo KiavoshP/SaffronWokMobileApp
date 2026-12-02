@@ -112,7 +112,7 @@ public sealed partial class AppShell : Shell
         return tab;
     }
 
-    private async Task OpenMenuAsync(ServiceEvent serviceEvent, string? featuredDish = null)
+    private async Task OpenMenuAsync(ServiceEvent serviceEvent, DailySpecial? featuredDish = null)
     {
         navigation.CurrentItem = menuTab;
         await menu.SelectAsync(serviceEvent, featuredDish);

@@ -11,8 +11,10 @@ public sealed partial class LocationSwitcherBarView : ContentView
     internal void ShowLocation(ServiceEvent item)
     {
         truckName.Text = $"MENU FOR {item.Truck}";
-        venue.Text = item.Name;
-        truckDot.Color = AppShell.ThemeColor(item.Truck == "Truck #2" ? "AccentEmerald" : "AccentAmber");
+        venue.Text = item.VenueName ?? item.Name;
+        truckDot.Color = Color.TryParse(item.BadgeColor, out var color) && color is not null
+            ? color
+            : AppShell.ThemeColor(item.Truck == "Truck #2" ? "AccentEmerald" : "AccentAmber");
     }
 
     private void SwitchTapped(object? sender, TappedEventArgs args) =>

@@ -1,19 +1,21 @@
-using System.Net.Http.Json;
 using SaffronWok.Shared;
 
 namespace SaffronWok.Mobile;
 
-internal sealed class DiscoveryCatalog(HttpClient api)
+internal sealed class DiscoveryCatalog(HttpClient api, string? cacheDirectory = null)
 {
     private EventMenu? preloadedMenu;
+    private readonly CatalogResponseCache responses = new(api, cacheDirectory);
+    private DateTimeOffset lastLoadedAt;
 
     public HttpClient Api { get; } = api;
+    public string? DefaultEventId { get; private set; }
     public IReadOnlyList<ServiceEvent> Events { get; private set; } = [];
     public IReadOnlyList<DailySpecial> Specials { get; private set; } = [];
 
     public async Task<IReadOnlyList<ServiceEvent>> GetEventsAsync(bool refresh = false)
     {
-        if (refresh || Events.Count == 0)
+        if (refresh || DateTimeOffset.UtcNow - lastLoadedAt >= TimeSpan.FromSeconds(30))
             await LoadAsync(CancellationToken.None);
 
         return Events;
@@ -24,26 +26,26 @@ internal sealed class DiscoveryCatalog(HttpClient api)
         cancellationToken.ThrowIfCancellationRequested();
         var data = DemoData.Enabled
             ? DemoData.Bootstrap
-            : await Api.GetFromJsonAsync<DiscoveryBootstrap>("api/bootstrap", cancellationToken);
+            : await responses.GetAsync<DiscoveryBootstrap>("api/bootstrap", cancellationToken);
         if (data is null)
             return;
 
+        lastLoadedAt = DateTimeOffset.UtcNow;
         Events = data.Events;
         Specials = data.Specials;
         preloadedMenu = data.Menu;
+        DefaultEventId = data.SelectedEventId ?? data.Menu?.EventId;
     }
 
-    public async Task<EventMenu?> GetMenuAsync(string eventId)
+    public async Task<EventMenu?> GetMenuAsync(string eventId, bool refresh = false)
     {
-        if (preloadedMenu is { } menu && menu.EventId == eventId)
-        {
-            preloadedMenu = null;
+        if (!refresh && preloadedMenu is { } menu && menu.EventId == eventId &&
+            DateTimeOffset.UtcNow - lastLoadedAt < TimeSpan.FromSeconds(30))
             return menu;
-        }
 
         if (DemoData.Enabled)
             return DemoData.Menus.GetValueOrDefault(eventId);
 
-        return await Api.GetFromJsonAsync<EventMenu>($"api/events/{Uri.EscapeDataString(eventId)}/menu");
+        return await responses.GetAsync<EventMenu>($"api/events/{Uri.EscapeDataString(eventId)}/menu", CancellationToken.None);
     }
 }

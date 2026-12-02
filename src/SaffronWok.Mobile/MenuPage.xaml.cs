@@ -31,8 +31,10 @@ public sealed partial class MenuPage : ContentPage
         try
         {
             var events = await catalog.GetEventsAsync();
-            if (selected is null && events.FirstOrDefault(item => item.IsServing) is { } serviceEvent)
+            if (selected is null && events.FirstOrDefault(item => item.Id == catalog.DefaultEventId) is { } serviceEvent)
                 await SelectAsync(serviceEvent);
+            else if (selected is null)
+                summary.Text = "Choose a pickup location to see its menu.";
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)
         {
@@ -47,7 +49,7 @@ public sealed partial class MenuPage : ContentPage
         base.OnDisappearing();
     }
 
-    internal async Task SelectAsync(ServiceEvent serviceEvent, string? featuredDish = null)
+    internal async Task SelectAsync(ServiceEvent serviceEvent, DailySpecial? featuredDish = null, bool refreshMenu = false)
     {
         var request = ++requestId;
         pendingHighlight = null;
@@ -62,7 +64,7 @@ public sealed partial class MenuPage : ContentPage
 
         try
         {
-            var menu = await catalog.GetMenuAsync(serviceEvent.Id);
+            var menu = await catalog.GetMenuAsync(serviceEvent.Id, refreshMenu);
             if (request != requestId)
                 return;
 
@@ -71,7 +73,9 @@ public sealed partial class MenuPage : ContentPage
             if (featuredDish is not null)
             {
                 pendingHighlight = dishes.FirstOrDefault(card =>
-                    string.Equals(card.Dish.Name, featuredDish, StringComparison.OrdinalIgnoreCase));
+                    featuredDish.DishId is { Length: > 0 } dishId
+                        ? card.Dish.DishId == dishId
+                        : string.Equals(card.Dish.Name, featuredDish.Title, StringComparison.OrdinalIgnoreCase));
                 ShowFeaturedDish();
             }
 
@@ -159,7 +163,7 @@ public sealed partial class MenuPage : ContentPage
         try
         {
             if (selected is { } serviceEvent)
-                await SelectAsync(serviceEvent);
+                await SelectAsync(serviceEvent, refreshMenu: true);
         }
         finally
         {
