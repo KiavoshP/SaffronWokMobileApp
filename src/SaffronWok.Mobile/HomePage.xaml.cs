@@ -118,6 +118,7 @@ internal sealed record DailySpecialModel(DailySpecial Special, ServiceEvent Even
     public ImageSource? Photo { get; } = DishPhoto.FromUrl(Special.PhotoUrl);
     public string Badge => Special.Badge;
     public string Tagline => Special.Tagline;
+    public bool HasTagline => !string.IsNullOrWhiteSpace(Tagline);
     public decimal? Price => Special.Price;
     public bool HasPrice => Price.HasValue;
     public string LocationLabel => Event.Name;

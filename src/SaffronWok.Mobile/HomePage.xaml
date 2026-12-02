@@ -127,7 +127,7 @@
                                         <Grid Grid.Row="1" Padding="16,10,16,14" RowDefinitions="*,Auto">
                                             <VerticalStackLayout Spacing="5" VerticalOptions="Center">
                                                 <Label Text="{Binding Title}" FontSize="22" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" MaxLines="2" />
-                                                <Label Text="{Binding Tagline}" FontSize="12" TextColor="#E6FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
+                                                <Label Text="{Binding Tagline}" IsVisible="{Binding HasTagline}" FontSize="12" TextColor="#E6FFFFFF" MaxLines="2" LineBreakMode="TailTruncation" />
                                             </VerticalStackLayout>
 
                                             <!-- Price & CTA -->
