@@ -25,24 +25,22 @@
                 <VerticalStackLayout x:Name="nearbySuggestions" IsVisible="False" Spacing="6" />
                 <HorizontalStackLayout x:Name="truckFilters" IsVisible="False" Spacing="6" />
                 <Border x:Name="mapCard" IsVisible="False" Stroke="{StaticResource BorderStrongBrush}"
-                        BackgroundColor="{StaticResource BgSurface}" StrokeShape="RoundRectangle 24"
-                        HeightRequest="192">
-                    <Grid>
-                        <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="*,*,*,*" InputTransparent="True">
-                            <BoxView Grid.Column="1" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
-                            <BoxView Grid.Column="2" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
-                            <BoxView Grid.Column="3" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
-                            <BoxView Grid.Row="1" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
-                            <BoxView Grid.Row="2" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
-                            <BoxView Grid.Row="3" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start"
-                                     Color="{StaticResource BorderStrong}" />
+                        BackgroundColor="{StaticResource BgSurfaceElevated}" StrokeShape="RoundRectangle 24">
+                    <Grid RowDefinitions="Auto,156">
+                        <Label Margin="14,10,14,4" Text="STOP MAP PREVIEW"
+                               FontFamily="InterSemiBold" FontSize="10" TextColor="{StaticResource TextSecondary}" />
+                        <Grid Grid.Row="1" Margin="8,0,8,8">
+                            <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="*,*,*,*" InputTransparent="True">
+                                <BoxView Grid.Column="1" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start" Color="#52525B" />
+                                <BoxView Grid.Column="2" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start" Color="#52525B" />
+                                <BoxView Grid.Column="3" Grid.RowSpan="4" WidthRequest="1" HorizontalOptions="Start" Color="#52525B" />
+                                <BoxView Grid.Row="1" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start" Color="#52525B" />
+                                <BoxView Grid.Row="2" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start" Color="#52525B" />
+                                <BoxView Grid.Row="3" Grid.ColumnSpan="4" HeightRequest="1" VerticalOptions="Start" Color="#52525B" />
+                            </Grid>
+                            <AbsoluteLayout x:Name="mapPins" HorizontalOptions="Fill" VerticalOptions="Fill"
+                                            SizeChanged="MapSizeChanged" />
                         </Grid>
-                        <AbsoluteLayout x:Name="mapPins" />
                     </Grid>
                 </Border>
                 <VerticalStackLayout x:Name="selectedEventPanel" />

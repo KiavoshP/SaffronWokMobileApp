@@ -124,7 +124,7 @@ internal sealed record UpcomingEventModel(ServiceEvent Event)
     public string Hours => Event.Hours;
     public string TruckShortName => Event.Truck;
     public bool IsLive => Event.IsServing;
-    public string DateBadge => IsLive ? "SERVING NOW" : "UPCOMING";
+    public string DateBadge => EventSchedule.Label(Event);
     public Color TruckFill => AppShell.ThemeColor(Event.Truck == "Truck #2" ? "AccentEmeraldTint" : "AccentAmberTint");
     public Brush TruckStroke => new SolidColorBrush(AppShell.ThemeColor(Event.Truck == "Truck #2" ? "BorderEmerald" : "BorderAmber"));
     public Color TruckText => AppShell.ThemeColor(Event.Truck == "Truck #2" ? "AccentEmeraldSoft" : "AccentAmberSoft");

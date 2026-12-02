@@ -12,6 +12,7 @@ public sealed partial class EventPage : ContentPage
     private bool loading;
     private string? truckFilter;
     private string? selectedId;
+    private IReadOnlyList<ServiceEvent> mappedEvents = [];
 
     internal EventPage(DiscoveryCatalog catalog, Func<ServiceEvent, Task> openMenu)
     {
@@ -98,7 +99,7 @@ public sealed partial class EventPage : ContentPage
         foreach (var suggestion in suggestions)
         {
             var item = suggestion.Event;
-            var service = item.IsServing ? "Serving now" : "Upcoming";
+            var service = EventSchedule.Label(item);
             var button = new Button { Text = $"{item.Name} · {service} · {suggestion.Miles:0.0} mi" };
             button.Clicked += (_, _) => FocusEvent(item);
             nearbySuggestions.Children.Add(button);
@@ -109,6 +110,7 @@ public sealed partial class EventPage : ContentPage
     {
         truckFilters.Children.Clear();
         selectedEventPanel.Children.Clear();
+        mappedEvents = [];
         mapPins.Children.Clear();
         truckFilters.IsVisible = mapCard.IsVisible = allEvents.Count > 0;
         if (allEvents.Count == 0)
@@ -133,40 +135,66 @@ public sealed partial class EventPage : ContentPage
         selectedId = selectedEvent.Id;
         selectedEventPanel.Children.Add(CreateEventCard(selectedEvent));
 
-        var west = events.Min(item => item.Longitude);
-        var east = events.Max(item => item.Longitude);
-        var south = events.Min(item => item.Latitude);
-        var north = events.Max(item => item.Latitude);
+        mappedEvents = events;
+        RenderPins();
         foreach (var item in events)
         {
-            var pin = new Button
-            {
-                Text = item.Truck == "Truck #2" ? "2" : "1",
-                WidthRequest = 44,
-                HeightRequest = 44,
-                CornerRadius = 22,
-                Padding = 0,
-                BackgroundColor = AppShell.ThemeColor(item.Truck == "Truck #2" ? "AccentEmerald" : "AccentAmber"),
-                TextColor = AppShell.ThemeColor("TextOnAccent"),
-                Opacity = selectedId == item.Id ? 1 : 0.75
-            };
-            SemanticProperties.SetDescription(pin, $"{item.Name}, {item.Truck}");
-            pin.Clicked += (_, _) => SelectEvent(item);
-            var x = east == west ? 0.5 : 0.15 + 0.7 * (item.Longitude - west) / (east - west);
-            var y = north == south ? 0.5 : 0.15 + 0.7 * (north - item.Latitude) / (north - south);
-            AbsoluteLayout.SetLayoutFlags(pin, Microsoft.Maui.Layouts.AbsoluteLayoutFlags.PositionProportional);
-            AbsoluteLayout.SetLayoutBounds(pin, new Rect(x, y, 44, 44));
-            mapPins.Children.Add(pin);
-
             var row = new Button
             {
-                Text = $"{item.Name} · {item.Truck}",
+                Text = $"{item.Name} · {item.Truck}\n{EventSchedule.Label(item)}",
                 FontSize = 12,
                 HorizontalOptions = LayoutOptions.Fill
             };
             row.Clicked += (_, _) => SelectEvent(item);
             eventsPanel.Children.Add(row);
         }
+    }
+
+    private void MapSizeChanged(object? sender, EventArgs args) => RenderPins();
+
+    private void RenderPins()
+    {
+        mapPins.Children.Clear();
+        foreach (var group in LocatorPinLayout.Place(mappedEvents, mapPins.Width, mapPins.Height))
+        {
+            var stop = group.Events[0];
+            var isCluster = group.Events.Count > 1;
+            var isSelected = group.Events.Any(item => item.Id == selectedId);
+            var fill = !isCluster && Color.TryParse(stop.BadgeColor, out var configured) && configured is not null
+                ? configured
+                : AppShell.ThemeColor(stop.Truck == "Truck #2" && !isCluster ? "AccentEmerald" : "AccentAmber");
+            var pin = new Button
+            {
+                Text = isCluster ? group.Events.Count.ToString() : "●",
+                CornerRadius = 22,
+                BorderWidth = isSelected ? 2 : 0,
+                BorderColor = AppShell.ThemeColor("TextPrimary"),
+                Padding = 0,
+                BackgroundColor = fill,
+                TextColor = fill.Red * 0.299 + fill.Green * 0.587 + fill.Blue * 0.114 < 0.53
+                    ? Colors.White : Colors.Black
+            };
+            SemanticProperties.SetDescription(pin, isCluster ? $"{group.Events.Count} stops" : $"{stop.Name}, {stop.Truck}");
+            pin.Clicked += async (_, _) => await SelectPinAsync(group.Events);
+            AbsoluteLayout.SetLayoutBounds(pin, new Rect(group.X, group.Y, LocatorPinLayout.PinSize, LocatorPinLayout.PinSize));
+            mapPins.Children.Add(pin);
+        }
+    }
+
+    private async Task SelectPinAsync(IReadOnlyList<ServiceEvent> stops)
+    {
+        if (stops.Count == 1)
+        {
+            SelectEvent(stops[0]);
+            return;
+        }
+
+        var labels = stops.Select((item, index) =>
+            $"{index + 1}. {item.Name} · {EventSchedule.Label(item)}").ToArray();
+        var selected = await DisplayActionSheetAsync("Choose a stop", "Cancel", null, labels);
+        var index = Array.IndexOf(labels, selected);
+        if (index >= 0)
+            SelectEvent(stops[index]);
     }
 
     internal void FocusEvent(ServiceEvent item)
@@ -222,7 +250,7 @@ public sealed partial class EventPage : ContentPage
                 {
                     new Label
                     {
-                        Text = $"{(item.IsServing ? "Serving now" : "Upcoming")} · {item.Truck}",
+                        Text = $"{EventSchedule.Label(item)} · {item.Truck}",
                         FontAttributes = FontAttributes.Bold, FontSize = 11, TextColor = truckColor
                     },
                     new Label { Text = item.Name, FontSize = 16, FontAttributes = FontAttributes.Bold },

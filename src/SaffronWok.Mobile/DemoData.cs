@@ -35,9 +35,11 @@ internal static class DemoData
             new("sample-taproom", "Truck #2", "Sample Taproom Pop-Up", "8601 Dunwoody Pl, Sandy Springs",
                 "Today · 1 PM – 7 PM", true, 33.9916, -84.3407),
             new("sample-park", "Truck #1", "Sample Fourth Ward Picnic", "680 Dallas St NE, Atlanta",
-                "Saturday · 12 PM – 5 PM", false, 33.7686, -84.3638),
+                "12 PM – 5 PM", false, 33.7686, -84.3638,
+                StartsAt: new DateTimeOffset(2026, 12, 5, 12, 0, 0, TimeSpan.FromHours(-5))),
             new("sample-night-market", "Truck #2", "Sample Night Market", "675 Ponce De Leon Ave NE, Atlanta",
-                "Sunday · 4 PM – 9 PM", false, 33.7725, -84.3656)
+                "4 PM – 9 PM", false, 33.7725, -84.3656,
+                StartsAt: new DateTimeOffset(2026, 12, 6, 16, 0, 0, TimeSpan.FromHours(-5)))
         ],
         Menus["sample-market"],
         [

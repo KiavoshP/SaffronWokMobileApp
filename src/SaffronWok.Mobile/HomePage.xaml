@@ -200,7 +200,7 @@
                                     <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                                         <Grid ColumnDefinitions="Auto,*">
                                             <Border BackgroundColor="{StaticResource AccentAmber}" StrokeThickness="0" StrokeShape="RoundRectangle 999" Padding="8,3">
-                                                <Label Text="{Binding DateBadge}" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource TextOnAccent}" />
+                                                <Label Text="{Binding DateBadge}" TextTransform="Uppercase" FontSize="10" FontAttributes="Bold" TextColor="{StaticResource TextOnAccent}" />
                                             </Border>
 
                                             <HorizontalStackLayout Grid.Column="1" HorizontalOptions="End" Spacing="6" VerticalOptions="Center">
