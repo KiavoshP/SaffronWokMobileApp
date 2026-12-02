@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace SaffronWok.Shared;
 
 public sealed record ServiceEvent(
@@ -9,7 +11,8 @@ public sealed record ServiceEvent(
 public sealed record MenuDish(string Name, decimal Price, bool SoldOut = false, string? Category = null,
     string? PhotoUrl = null, string? DishId = null, string? Description = null);
 
-public sealed record DailySpecial(string EventId, string Title, string Badge, string Tagline, decimal Price,
+public sealed record DailySpecial(string EventId, string Title, string Badge, string Tagline,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Price,
     string? PhotoUrl = null, string? DishId = null);
 
 public sealed record DiscoveryBootstrap(IReadOnlyList<ServiceEvent> Events, EventMenu? Menu,

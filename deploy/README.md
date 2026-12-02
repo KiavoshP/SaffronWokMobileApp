@@ -111,10 +111,15 @@ For the catalog event display fields, the adapter expects `eventId`, `truckId`,
 `truckName`, `name` (event name), `address`, `status` (`live` for serving now),
 `latitude`, and `longitude`. The shipped contract also sends `venueName`,
 `venueNote`, `badgeColor`, `displayHours`, `startsAt`, `endsAt`, and `timeZone`.
-Featured entries carry `eventId`, `dishId`, `displayOrder`, and optional
-`label`, `tagline`, and `photoUrl`.
-The adapter looks up featured dish names, prices, and availability in the
-corresponding event menu.
+The API maps `featured` to the existing mobile `specials` response in feed order.
+Each entry provides `eventId`, `dishId`, `name`, `label`, `tagline`,
+`displayOrder`, and the resolved `homePhotoUrl`. Upcoming specials can
+appear without a default menu. The app loads a stop's menu when the customer
+opens it and highlights the featured dish by ID. Prices appear on the Home
+card when the feed supplies `priceCents`.
+
+The app fetches `homePhotoUrl` and menu `photoUrl` directly over HTTPS without
+the catalog token and caches photos by their full URL.
 
 ### Future order tracking
 

@@ -52,6 +52,7 @@ public sealed partial class HomePage : ContentPage
                 (Special: item, Event: events.FirstOrDefault(serviceEvent => serviceEvent.Id == item.EventId)))
                 .Where(item => item.Event is not null).Select(item => new DailySpecialModel(item.Special, item.Event!)).ToArray();
             specialsSection.IsVisible = SpecialsCarousel.ItemsSource is DailySpecialModel[] { Length: > 0 };
+            specialsEmptyState.IsVisible = !specialsSection.IsVisible;
             upcomingEvents.ItemsSource = events.OrderByDescending(item => item.IsServing)
                 .Select(item => new UpcomingEventModel(item)).ToArray();
             status.IsVisible = events.Count == 0;
@@ -98,6 +99,12 @@ public sealed partial class HomePage : ContentPage
     private void LocatorTapped(object? sender, TappedEventArgs e) =>
         openLocator((e.Parameter as UpcomingEventModel)?.Event);
 
+    private async void SpecialTapped(object? sender, TappedEventArgs e)
+    {
+        if (e.Parameter is DailySpecialModel special)
+            await openMenu(special.Event, special.Special);
+    }
+
     private async void SpecialClicked(object? sender, EventArgs e)
     {
         if (sender is Button { CommandParameter: DailySpecialModel special })
@@ -111,7 +118,8 @@ internal sealed record DailySpecialModel(DailySpecial Special, ServiceEvent Even
     public ImageSource? Photo { get; } = DishPhoto.FromUrl(Special.PhotoUrl);
     public string Badge => Special.Badge;
     public string Tagline => Special.Tagline;
-    public decimal Price => Special.Price;
+    public decimal? Price => Special.Price;
+    public bool HasPrice => Price.HasValue;
     public string LocationLabel => Event.Name;
     public Color GradientStart => Color.FromArgb(Event.Truck == "Truck #2" ? "#064E3B" : "#7C2D12");
     public Color GradientMid => Color.FromArgb(Event.Truck == "Truck #2" ? "#073B32" : "#431407");

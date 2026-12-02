@@ -98,29 +98,12 @@ internal sealed class SaffPosCatalog(HttpClient client)
             (eventId is not null && mainMenu?.EventId != eventId))
             throw new InvalidDataException("SaffPOS returned a menu that does not match the selected event.");
 
-        var specials = new List<DailySpecial>();
         var eventIds = events.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
-        var featured = catalog.Featured.Where(special => eventIds.Contains(special.EventId)).OrderBy(special => special.DisplayOrder);
-        var menus = new Dictionary<string, EventMenu?>(StringComparer.Ordinal);
-        if (mainMenu is not null)
-            menus.Add(mainMenu.EventId, mainMenu);
-
-        foreach (var special in featured)
-        {
-            if (!menus.TryGetValue(special.EventId, out var menu))
-            {
-                var response = await GetMenuAsync(special.EventId, cancellation);
-                menu = response is null ? null : ToMenu(response);
-                menus.Add(special.EventId, menu);
-            }
-
-            var dish = menu?.Dishes.FirstOrDefault(dish => dish.DishId == special.DishId);
-            if (dish is null || dish.SoldOut)
-                continue;
-
-            specials.Add(new DailySpecial(special.EventId, dish.Name, special.Label ?? "Featured",
-                special.Tagline ?? dish.Description ?? "", dish.Price, special.PhotoUrl ?? dish.PhotoUrl, dish.DishId));
-        }
+        var specials = catalog.Featured
+            .Where(special => eventIds.Contains(special.EventId))
+            .Select(special => new DailySpecial(special.EventId, special.Name, special.Label ?? "Featured",
+                special.Tagline ?? "", special.PriceCents / 100m, special.HomePhotoUrl, special.DishId))
+            .ToArray();
 
         return new DiscoveryBootstrap(events, mainMenu, specials, catalog.SelectedEventId);
     }
@@ -181,8 +164,8 @@ internal sealed class SaffPosCatalog(HttpClient client)
         string Address, string Status, double Latitude, double Longitude,
         string? DisplayHours = null, DateTimeOffset? StartsAt = null, DateTimeOffset? EndsAt = null,
         string? TimeZone = null, string? VenueName = null, string? VenueNote = null, string? BadgeColor = null);
-    private sealed record PosFeatured(string EventId, string DishId, string? Label = null, string? Tagline = null,
-        string? PhotoUrl = null, int DisplayOrder = 0);
+    private sealed record PosFeatured(string EventId, string DishId, string Name, string? Label = null,
+        string? Tagline = null, string? HomePhotoUrl = null, int? PriceCents = null);
     private sealed record PosMenu(string EventId, string Currency, IReadOnlyList<PosDish> Items, string? VenueNote = null);
     private sealed record PosDish(string DishId, string Name, int PriceCents, bool SoldOut, string? Category = null,
         string? Description = null, string? PhotoUrl = null);

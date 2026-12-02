@@ -88,6 +88,9 @@
                             <CarouselView.ItemTemplate>
                                 <DataTemplate x:DataType="models:DailySpecialModel">
                                     <Grid RowDefinitions="152,*" RowSpacing="0">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="SpecialTapped" CommandParameter="{Binding .}" />
+                                        </Grid.GestureRecognizers>
                                         <Grid.Background>
                                             <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
                                                 <GradientStop Color="{Binding GradientStart}" Offset="0.0" />
@@ -129,7 +132,7 @@
 
                                             <!-- Price & CTA -->
                                             <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="0,8,0,0">
-                                                <VerticalStackLayout VerticalOptions="Center">
+                                                <VerticalStackLayout VerticalOptions="Center" IsVisible="{Binding HasPrice}">
                                                     <Label Text="STARTING AT" FontSize="10" FontAttributes="Bold" TextColor="#BFFFFFFF" />
                                                     <Label Text="{Binding Price, StringFormat='${0:F2}'}" FontSize="20" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" />
                                                 </VerticalStackLayout>
@@ -161,6 +164,13 @@
                         SelectedIndicatorColor="{StaticResource AccentAmberBright}"
                         IndicatorSize="7" />
                 </VerticalStackLayout>
+
+                <Border x:Name="specialsEmptyState" IsVisible="False" Padding="16"
+                        Stroke="{StaticResource BorderAmberBrush}" StrokeShape="RoundRectangle 24"
+                        BackgroundColor="{StaticResource BgSurface}">
+                    <Label Text="Something good is cooking!" FontFamily="InterBold"
+                           TextColor="{StaticResource AccentAmberSoft}" />
+                </Border>
 
                 <!-- Horizontal list of upcoming events -->
                 <VerticalStackLayout x:Name="eventsSection" IsVisible="False" Spacing="10">
