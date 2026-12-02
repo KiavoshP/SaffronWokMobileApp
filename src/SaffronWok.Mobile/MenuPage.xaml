@@ -9,13 +9,13 @@
         <controls:LocationSwitcherBarView x:Name="locationSwitcher" SwitchRequested="LocationClicked" />
         <Grid Grid.Row="1" ColumnDefinitions="*,Auto" ColumnSpacing="8">
             <VerticalStackLayout Spacing="4">
-                <Label Text="Live Menu" FontSize="24" FontFamily="InterExtraBold" SemanticProperties.HeadingLevel="Level1" />
+                <Label x:Name="menuHeading" Text="Live Menu" FontSize="24" FontFamily="InterExtraBold" SemanticProperties.HeadingLevel="Level1" />
                 <Label x:Name="summary" FontSize="12" TextColor="{StaticResource TextMuted}" />
             </VerticalStackLayout>
             <Border Grid.Column="1" VerticalOptions="Start" Padding="10,6"
                     BackgroundColor="{StaticResource AccentAmberTint}" Stroke="{StaticResource BorderAmberBrush}"
                     StrokeShape="RoundRectangle 999">
-                <Label Text="Pay at Pickup" FontSize="11" FontFamily="InterSemiBold" TextColor="{StaticResource AccentAmberSoft}" />
+                <Label x:Name="menuBadge" Text="Pay at Pickup" FontSize="11" FontFamily="InterSemiBold" TextColor="{StaticResource AccentAmberSoft}" />
             </Border>
         </Grid>
         <Border x:Name="venue" Grid.Row="2" IsVisible="False" Padding="12,8" StrokeShape="RoundRectangle 12"

@@ -58,6 +58,8 @@ public sealed partial class MenuPage : ContentPage
             category = null;
         selected = serviceEvent;
         locationSwitcher.ShowLocation(serviceEvent);
+        menuHeading.Text = serviceEvent.IsServing ? "Live Menu" : "Menu";
+        menuBadge.Text = serviceEvent.IsServing ? "Pay at Pickup" : "Upcoming";
         summary.Text = "Loading menu…";
         items.ItemsSource = null;
         categoryFilters.Children.Clear();
