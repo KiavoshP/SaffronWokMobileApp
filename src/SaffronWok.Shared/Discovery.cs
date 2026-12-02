@@ -9,7 +9,7 @@ public sealed record ServiceEvent(
     string? VenueName = null, string? VenueNote = null, string? BadgeColor = null);
 
 public sealed record MenuDish(string Name, decimal Price, bool SoldOut = false, string? Category = null,
-    string? PhotoUrl = null, string? DishId = null, string? Description = null);
+    string? PhotoUrl = null, string? DishId = null, string? Description = null, string? ThumbnailUrl = null);
 
 public sealed record DailySpecial(string EventId, string Title, string Badge, string Tagline,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] decimal? Price,

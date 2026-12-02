@@ -8,6 +8,7 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp() =>
         MauiApp.CreateBuilder()
             .UseMauiApp<DiscoveryApp>()
+            .ConfigureImageSources(sources => sources.AddService<MenuThumbnailSource, MenuThumbnailSourceService>())
             .ConfigureFonts(fonts =>
             {
                 fonts.AddFont("Inter-Regular.ttf", "InterRegular");

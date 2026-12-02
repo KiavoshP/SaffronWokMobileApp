@@ -155,7 +155,7 @@ internal sealed class SaffPosCatalog(HttpClient client)
 
     private static EventMenu ToMenu(PosMenu menu) =>
         new(menu.EventId, menu.VenueNote, menu.Items.Select(item => new MenuDish(item.Name,
-            item.PriceCents / 100m, item.SoldOut, item.Category, item.PhotoUrl, item.DishId, item.Description)).ToArray(),
+            item.PriceCents / 100m, item.SoldOut, item.Category, item.PhotoUrl, item.DishId, item.Description, item.ThumbnailUrl)).ToArray(),
             menu.Currency);
 
     private sealed record PosCatalog(string? SelectedEventId, IReadOnlyList<PosEvent> Events,
@@ -168,5 +168,5 @@ internal sealed class SaffPosCatalog(HttpClient client)
         string? Tagline = null, string? HomePhotoUrl = null, int? PriceCents = null);
     private sealed record PosMenu(string EventId, string Currency, IReadOnlyList<PosDish> Items, string? VenueNote = null);
     private sealed record PosDish(string DishId, string Name, int PriceCents, bool SoldOut, string? Category = null,
-        string? Description = null, string? PhotoUrl = null);
+        string? Description = null, string? PhotoUrl = null, string? ThumbnailUrl = null);
 }
