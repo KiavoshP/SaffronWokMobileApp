@@ -16,6 +16,8 @@
                                VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
                     </HorizontalStackLayout>
                     <VerticalStackLayout x:Name="credentials" Spacing="12">
+                        <Label Text="Sign-in and registration are coming soon."
+                               TextColor="{StaticResource AccentAmberSoft}" FontFamily="InterSemiBold" />
                         <Border x:Name="nameField" IsVisible="False" Padding="10,0" StrokeShape="RoundRectangle 12"
                                 Stroke="{StaticResource BorderStrongBrush}" BackgroundColor="{StaticResource BgCanvas}">
                             <Entry x:Name="fullName" Placeholder="Full name" MaxLength="100"

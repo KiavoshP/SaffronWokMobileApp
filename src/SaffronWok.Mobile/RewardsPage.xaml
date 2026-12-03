@@ -24,8 +24,12 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <Label Text="🔥 EMBER CLUB" FontSize="12" FontAttributes="Bold" TextColor="{StaticResource TextPrimary}" VerticalOptions="Center" />
                     </Grid>
-                    <Label x:Name="pendingRewards" Text="Loyalty balances and redemptions are coming soon."
-                           TextColor="{StaticResource TextPrimary}" />
+                    <VerticalStackLayout x:Name="pendingRewards" Spacing="6">
+                        <Label Text="Provide your phone number at the register to collect points."
+                               TextColor="{StaticResource TextPrimary}" />
+                        <Label Text="The Rewards page is coming soon."
+                               TextColor="{StaticResource TextPrimary}" />
+                    </VerticalStackLayout>
                     <VerticalStackLayout x:Name="sampleBalance" IsVisible="False" Spacing="6">
                         <Label x:Name="balance" FontSize="36" FontFamily="InterExtraBold" />
                         <Label x:Name="goal" FontSize="12" />
