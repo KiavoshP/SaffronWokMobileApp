@@ -233,6 +233,8 @@ internal sealed class MenuDishCard(MenuDish dish) : INotifyPropertyChanged
 {
     private bool highlight;
     public MenuDish Dish { get; } = dish;
+    public decimal? ComboPrice => Dish.ComboPriceCents / 100m;
+    public bool HasComboPrice => Dish.ComboPriceCents.HasValue;
     public ImageSource? Photo { get; } = DishPhoto.ForMenu(dish);
     public event PropertyChangedEventHandler? PropertyChanged;
 
