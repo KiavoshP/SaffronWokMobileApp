@@ -1,0 +1,44 @@
+name: Package web app
+
+on:
+  push:
+    branches: [deploy/web]
+    paths:
+      - 'web/**'
+      - '.github/workflows/package-web.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Build React app
+        working-directory: web
+        run: |
+          npm ci
+          npm run build
+          test -s dist/index.html
+      - name: Package and verify
+        run: |
+          output="$RUNNER_TEMP/saffronwok-web"
+          mkdir -p "$output"
+          tar -C web/dist -czf "$output/saffronwok-web.tar.gz" .
+          cd "$output"
+          sha256sum saffronwok-web.tar.gz > saffronwok-web.tar.gz.sha256
+          sha256sum --check --strict saffronwok-web.tar.gz.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: saffronwok-web
+          path: ${{ runner.temp }}/saffronwok-web/
+          if-no-files-found: error
+          retention-days: 14
