@@ -77,7 +77,7 @@ internal sealed class SaffPosCatalog(HttpClient client)
         group.MapGet("/events", async (SaffPosCatalog catalog, CancellationToken cancellation) =>
         {
             var response = await catalog.GetCatalogAsync(null, cancellation);
-            return Results.Ok(response!.Events.Select(ToEvent).ToArray());
+            return Results.Ok(DiscoveryEvents(response!.Events));
         });
         group.MapGet("/events/{eventId}/menu", async (string eventId, SaffPosCatalog catalog, CancellationToken cancellation) =>
         {
@@ -92,20 +92,29 @@ internal sealed class SaffPosCatalog(HttpClient client)
         if (catalog is null)
             return null;
 
-        var events = catalog.Events.Select(ToEvent).ToArray();
+        var events = DiscoveryEvents(catalog.Events);
         var mainMenu = catalog.Menu is { } selected ? ToMenu(selected) : null;
         if (mainMenu?.EventId != catalog.SelectedEventId ||
             (eventId is not null && mainMenu?.EventId != eventId))
             throw new InvalidDataException("SaffPOS returned a menu that does not match the selected event.");
 
         var eventIds = events.Select(item => item.Id).ToHashSet(StringComparer.Ordinal);
+        if (mainMenu is not null && !eventIds.Contains(mainMenu.EventId) &&
+            catalog.Events.Any(item => item.EventId == mainMenu.EventId))
+        {
+            if (eventId is not null)
+                return null;
+
+            mainMenu = null;
+        }
+
         var specials = catalog.Featured
             .Where(special => eventIds.Contains(special.EventId))
             .Select(special => new DailySpecial(special.EventId, special.Name, special.Label ?? "Featured",
                 special.Tagline ?? "", special.PriceCents / 100m, special.HomePhotoUrl, special.DishId))
             .ToArray();
 
-        return new DiscoveryBootstrap(events, mainMenu, specials, catalog.SelectedEventId);
+        return new DiscoveryBootstrap(events, mainMenu, specials, mainMenu?.EventId);
     }
 
     private async Task<PosCatalog?> GetCatalogAsync(string? eventId, CancellationToken cancellation)
@@ -138,6 +147,26 @@ internal sealed class SaffPosCatalog(HttpClient client)
             throw new InvalidDataException("SaffPOS returned an empty response.");
     }
 
+    private static ServiceEvent[] DiscoveryEvents(IReadOnlyList<PosEvent> events)
+    {
+        var now = DateTimeOffset.UtcNow;
+        return events.Where(item => !HasPassed(item, now)).Select(ToEvent).ToArray();
+    }
+
+    private static bool HasPassed(PosEvent item, DateTimeOffset now)
+    {
+        if (item.EndsAt is { } end)
+            return end <= now;
+
+        if (item.StartsAt is not { } start)
+            return false;
+
+        if (item.TimeZone is { Length: > 0 } zoneId && TimeZoneInfo.TryFindSystemTimeZoneById(zoneId, out var zone))
+            return TimeZoneInfo.ConvertTime(start, zone).Date < TimeZoneInfo.ConvertTime(now, zone).Date;
+
+        return start.Date < now.ToOffset(start.Offset).Date;
+    }
+
     private static ServiceEvent ToEvent(PosEvent item) =>
         new(item.EventId, item.TruckName, item.Name, item.Address, DisplayHours(item),
             item.Status.Equals("live", StringComparison.OrdinalIgnoreCase), item.Latitude, item.Longitude,
@@ -162,7 +191,7 @@ internal sealed class SaffPosCatalog(HttpClient client)
     private sealed record PosCatalog(string? SelectedEventId, IReadOnlyList<PosEvent> Events,
         IReadOnlyList<PosFeatured> Featured, PosMenu? Menu);
     private sealed record PosEvent(string EventId, string TruckId, string TruckName, string Name,
-        string Address, string Status, double Latitude, double Longitude,
+        string Address, string Status, double? Latitude, double? Longitude,
         string? DisplayHours = null, DateTimeOffset? StartsAt = null, DateTimeOffset? EndsAt = null,
         string? TimeZone = null, string? VenueName = null, string? VenueNote = null, string? BadgeColor = null);
     private sealed record PosFeatured(string EventId, string DishId, string Name, string? Label = null,

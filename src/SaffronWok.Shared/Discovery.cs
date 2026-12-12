@@ -4,7 +4,10 @@ namespace SaffronWok.Shared;
 
 public sealed record ServiceEvent(
     string Id, string Truck, string Name, string Address, string Hours,
-    bool IsServing, double Latitude, double Longitude, string? TruckId = null,
+    bool IsServing,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Latitude,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] double? Longitude,
+    string? TruckId = null,
     DateTimeOffset? StartsAt = null, DateTimeOffset? EndsAt = null, string? TimeZone = null,
     string? VenueName = null, string? VenueNote = null, string? BadgeColor = null);
 
@@ -24,12 +27,15 @@ public static class EventDistance
 {
     public static double InMiles(double latitude, double longitude, ServiceEvent serviceEvent)
     {
+        if (serviceEvent.Latitude is not { } eventLatitude || serviceEvent.Longitude is not { } eventLongitude)
+            return double.PositiveInfinity;
+
         const double milesPerEarthRadius = 3958.76;
         const double radiansPerDegree = Math.PI / 180;
-        var halfLatitudeDelta = (serviceEvent.Latitude - latitude) * radiansPerDegree / 2;
-        var halfLongitudeDelta = (serviceEvent.Longitude - longitude) * radiansPerDegree / 2;
+        var halfLatitudeDelta = (eventLatitude - latitude) * radiansPerDegree / 2;
+        var halfLongitudeDelta = (eventLongitude - longitude) * radiansPerDegree / 2;
         var haversine = Math.Pow(Math.Sin(halfLatitudeDelta), 2)
-            + Math.Cos(latitude * radiansPerDegree) * Math.Cos(serviceEvent.Latitude * radiansPerDegree)
+            + Math.Cos(latitude * radiansPerDegree) * Math.Cos(eventLatitude * radiansPerDegree)
             * Math.Pow(Math.Sin(halfLongitudeDelta), 2);
         return 2 * milesPerEarthRadius * Math.Asin(Math.Sqrt(Math.Clamp(haversine, 0, 1)));
     }

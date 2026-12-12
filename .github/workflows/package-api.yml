@@ -2,7 +2,7 @@ name: Package EC2 API
 
 on:
   push:
-    branches: [main, Experiment]
+    branches: [main, Experiment, deploy/web]
     paths:
       - '.github/workflows/package-api.yml'
       - 'deploy/**'

@@ -135,13 +135,25 @@ public sealed partial class EventPage : ContentPage
         button.Clicked += async (_, _) => await openMenu(item);
 
         var actions = new HorizontalStackLayout { Spacing = 8, Children = { button } };
-        var directions = new Button { Text = "Get directions" };
+        var directions = new Button
+        {
+            Text = "Get directions",
+            IsEnabled = item.Latitude.HasValue && item.Longitude.HasValue || !string.IsNullOrWhiteSpace(item.Address)
+        };
         directions.Clicked += async (_, _) =>
         {
             try
             {
-                await Microsoft.Maui.ApplicationModel.Map.Default.OpenAsync(item.Latitude, item.Longitude,
-                    new MapLaunchOptions { Name = item.Name, NavigationMode = NavigationMode.Driving });
+                if (item.Latitude is { } latitude && item.Longitude is { } longitude)
+                {
+                    await Microsoft.Maui.ApplicationModel.Map.Default.OpenAsync(latitude, longitude,
+                        new MapLaunchOptions { Name = item.Name, NavigationMode = NavigationMode.Driving });
+                }
+                else if (!string.IsNullOrWhiteSpace(item.Address))
+                {
+                    var address = Uri.EscapeDataString(item.Address);
+                    await Launcher.Default.OpenAsync(new Uri($"https://www.google.com/maps/dir/?api=1&destination={address}"));
+                }
             }
             catch (Exception exception) when (exception is FeatureNotSupportedException or InvalidOperationException)
             {

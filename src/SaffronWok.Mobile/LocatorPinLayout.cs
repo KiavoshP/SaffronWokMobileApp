@@ -8,23 +8,26 @@ internal static class LocatorPinLayout
 
     public static IReadOnlyList<LocatorPin> Place(IReadOnlyList<ServiceEvent> events, double width, double height)
     {
-        if (events.Count == 0 || width < PinSize || height < PinSize)
+        var stops = events.Where(item => item.Latitude.HasValue && item.Longitude.HasValue)
+            .Select(item => (Event: item, Latitude: item.Latitude!.Value, Longitude: item.Longitude!.Value))
+            .ToArray();
+        if (stops.Length == 0 || width < PinSize || height < PinSize)
             return [];
 
-        var west = events.Min(item => item.Longitude);
-        var east = events.Max(item => item.Longitude);
-        var south = events.Min(item => item.Latitude);
-        var north = events.Max(item => item.Latitude);
+        var west = stops.Min(item => item.Longitude);
+        var east = stops.Max(item => item.Longitude);
+        var south = stops.Min(item => item.Latitude);
+        var north = stops.Max(item => item.Latitude);
         var groups = new List<LocatorPin>();
-        foreach (var item in events)
+        foreach (var item in stops)
         {
             var x = Project(item.Longitude, west, east, width);
             var y = Project(north - item.Latitude, 0, north - south, height);
             var index = groups.FindIndex(pin => Math.Abs(pin.X - x) < PinSize && Math.Abs(pin.Y - y) < PinSize);
             if (index >= 0)
-                groups[index].Events.Add(item);
+                groups[index].Events.Add(item.Event);
             else
-                groups.Add(new LocatorPin(x, y, [item]));
+                groups.Add(new LocatorPin(x, y, [item.Event]));
         }
 
         return groups;
