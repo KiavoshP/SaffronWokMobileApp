@@ -45,6 +45,7 @@ h3{font-size:1rem}
 .carousel-dots button[aria-current=true]::before{background:var(--amber)}
 .empty-special,.message{padding:18px}
 .empty-special,.price,.notice{color:var(--soft)}
+.surface.notice{padding:8px 12px;line-height:1.45;overflow-wrap:anywhere}
 .message p,.message button{margin-top:12px}
 .rewards{background:linear-gradient(115deg,#78350f,#431407 60%,#18181b)}
 .event-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:10px}
