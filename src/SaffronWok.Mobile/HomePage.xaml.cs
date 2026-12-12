@@ -53,11 +53,14 @@ public sealed partial class HomePage : ContentPage
                 .Where(item => item.Event is not null).Select(item => new DailySpecialModel(item.Special, item.Event!)).ToArray();
             specialsSection.IsVisible = SpecialsCarousel.ItemsSource is DailySpecialModel[] { Length: > 0 };
             specialsEmptyState.IsVisible = !specialsSection.IsVisible;
-            upcomingEvents.ItemsSource = events.OrderByDescending(item => item.IsServing)
-                .Select(item => new UpcomingEventModel(item)).ToArray();
+            upcomingEvents.ItemsSource = EventRanking.Home(events, null).Select(item => new UpcomingEventModel(item)).ToArray();
             status.IsVisible = events.Count == 0;
             status.Text = "No events are currently listed.";
             retry.IsVisible = status.IsVisible;
+
+            if (await catalog.EventRanking.GetLocationAsync(events) is { } location)
+                upcomingEvents.ItemsSource = EventRanking.Home(events, location)
+                    .Select(item => new UpcomingEventModel(item)).ToArray();
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
         {

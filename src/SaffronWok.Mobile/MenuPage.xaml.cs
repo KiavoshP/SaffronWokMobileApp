@@ -32,9 +32,16 @@ public sealed partial class MenuPage : ContentPage
         try
         {
             var events = await catalog.GetEventsAsync();
-            if (selected is null && events.FirstOrDefault(item => item.Id == catalog.DefaultEventId) is { } serviceEvent)
+            if (selected is not null || !visible)
+                return;
+
+            var location = await catalog.EventRanking.GetLocationAsync(events);
+            if (!visible || selected is not null)
+                return;
+
+            if (EventRanking.DefaultMenu(events, catalog.DefaultEventId, location) is { } serviceEvent)
                 await SelectAsync(serviceEvent);
-            else if (selected is null)
+            else
                 summary.Text = "Choose a pickup location to see its menu.";
         }
         catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException)

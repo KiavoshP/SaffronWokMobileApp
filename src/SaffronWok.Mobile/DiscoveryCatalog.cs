@@ -8,6 +8,7 @@ internal sealed class DiscoveryCatalog(HttpClient api, string? cacheDirectory = 
     private readonly CatalogResponseCache responses = new(api, cacheDirectory);
     private DateTimeOffset lastLoadedAt;
 
+    public EventRanking EventRanking { get; } = new();
     public HttpClient Api { get; } = api;
     public string? DefaultEventId { get; private set; }
     public IReadOnlyList<ServiceEvent> Events { get; private set; } = [];
