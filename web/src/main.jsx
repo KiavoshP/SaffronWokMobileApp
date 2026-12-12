@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { directions, eventDate, photoUrl, price, requestCatalog } from './catalog';
+import { defaultMenuEvent, homeEvents } from "./eventLocation";
 import './styles.css';
 
 const tabs = ['Home', 'Menu', 'User', 'Rewards', 'Locator'];
@@ -198,6 +199,19 @@ function App() {
   const [retry, setRetry] = useState(0);
   const [selection, setSelection] = useState(null);
   const [located, setLocated] = useState(null);
+  const [visitorLocation, setVisitorLocation] = useState(null);
+  const shouldLocate = catalog?.events.length > 1 && catalog.events.some(
+    (event) => Number.isFinite(event.latitude) && Number.isFinite(event.longitude));
+  useEffect(() => {
+    if (!shouldLocate || !navigator.geolocation) return;
+
+    let active = true;
+    navigator.geolocation.getCurrentPosition(({ coords }) => {
+      if (active) setVisitorLocation({ latitude: coords.latitude, longitude: coords.longitude });
+    }, () => {}, { timeout: 5000, maximumAge: 300000 });
+
+    return () => { active = false; };
+  }, [shouldLocate]);
   useEffect(() => {
     const update = () => setTab(route());
     window.addEventListener('hashchange', update);
@@ -222,7 +236,9 @@ function App() {
     location.hash = 'locator';
   }
 
-  const selected = catalog?.events.find((event) => event.id === (selection?.eventId || catalog.selectedEventId || catalog.menu?.eventId));
+  const events = catalog?.events || [];
+  const selected = events.find((event) => event.id === selection?.eventId)
+    || defaultMenuEvent(events, catalog?.selectedEventId || catalog?.menu?.eventId, visitorLocation);
   return <div className="app">
     <header className="top"><a href="#home" className="brand"><BrandMark /><span>Saffron<span className="price">Wok</span></span></a></header>
     <nav className="navigation" aria-label="Main navigation">
@@ -236,7 +252,7 @@ function App() {
         <p>Provide your phone number at the register to collect points.</p><p>The Rewards page is coming soon.</p></section></>
       : error ? <section className="surface message" role="status"><h1>Events could not load</h1><button onClick={() => { setError(false); setRetry(retry + 1); }}>Retry loading events</button></section>
       : !catalog ? <p role="status">Loading events…</p>
-      : tab === 'Home' ? <Home events={catalog.events} specials={catalog.specials} openMenu={openMenu} openLocator={openLocator} />
+      : tab === 'Home' ? <Home events={homeEvents(events, visitorLocation)} specials={catalog.specials} openMenu={openMenu} openLocator={openLocator} />
       : tab === 'Menu' ? <Menu key={selection?.version || 0} catalog={catalog} event={selected} highlighted={selection?.dishId} openMenu={openMenu} />
       : <Locator events={catalog.events} focused={located} openMenu={openMenu} />}
     </main>
