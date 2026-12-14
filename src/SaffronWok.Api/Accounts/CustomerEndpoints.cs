@@ -1,4 +1,5 @@
 using System.Net.Http.Headers;
+using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 using Npgsql;
@@ -32,6 +33,11 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
             !ValidPassword(request.Password) || !TryHashToken(request.VerificationReceipt, out var receipt))
             return Results.BadRequest("Provide your name, a valid password, and a current phone verification receipt.");
 
+        var email = request.Email?.Trim();
+        if (email is null || email.Length > 254 || !MailAddress.TryCreate(email, out var address) ||
+            !string.Equals(address.Address, email, StringComparison.Ordinal))
+            return Results.BadRequest("Enter a valid email address.");
+
         var id = Guid.NewGuid();
         var passwordHash = BCrypt.Net.BCrypt.HashPassword(request.Password, 12);
         var (token, hash) = NewSessionToken();
@@ -42,8 +48,8 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
                     AND (@allow_test OR NOT is_local_test)
                 RETURNING phone, is_local_test
             ), customer AS (
-                INSERT INTO customers (id, phone, full_name, password_hash, is_local_test)
-                SELECT @id, phone, @name, @password, is_local_test FROM verified
+                INSERT INTO customers (id, phone, full_name, email, password_hash, is_local_test)
+                SELECT @id, phone, @name, @email, @password, is_local_test FROM verified
                 ON CONFLICT (phone) DO NOTHING
                 RETURNING id, phone
             ), session AS (
@@ -56,6 +62,7 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         command.Parameters.AddWithValue("allow_test", allowLocalTest);
         command.Parameters.AddWithValue("id", id);
         command.Parameters.AddWithValue("name", name);
+        command.Parameters.AddWithValue("email", email);
         command.Parameters.AddWithValue("password", passwordHash);
         command.Parameters.AddWithValue("hash", hash);
 

@@ -91,3 +91,9 @@ dialog::backdrop{background:#000a}
 .account-submit{background:var(--amber);color:#18181b;font-weight:700}
 .account [role=alert]{color:#fecaca}
 .account button:disabled{opacity:.6;cursor:wait}
+.account-phone{display:grid;gap:6px}
+.account .PhoneInput{border:1px solid var(--border);border-radius:11px;background:#09090b;--PhoneInputCountryFlag-borderColor:transparent}
+.account .PhoneInput:focus-within{outline:2px solid var(--amber);outline-offset:2px}
+.account .PhoneInputCountry{align-self:stretch;margin:0;padding:0 10px;border-right:1px solid var(--border)}
+.account .PhoneInputCountrySelect{background:var(--surface);color:#fafafa}
+.account .PhoneInputInput{border:0;outline:none;background:transparent}

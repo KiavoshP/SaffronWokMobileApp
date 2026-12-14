@@ -1,4 +1,7 @@
 import React, { useState } from 'react';
+import PhoneInput, { isPossiblePhoneNumber } from 'react-phone-number-input';
+import flags from 'react-phone-number-input/flags';
+import 'react-phone-number-input/style.css';
 
 async function accountRequest(path, body, token) {
   const response = await fetch('/api/' + path, {
@@ -22,7 +25,9 @@ async function accountRequest(path, body, token) {
 
 export default function Account({ session, setSession }) {
   const [step, setStep] = useState('sign-in');
-  const [phone, setPhone] = useState('');
+  const [phone, setPhone] = useState();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
   const [challenge, setChallenge] = useState(null);
   const [receipt, setReceipt] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -50,11 +55,14 @@ export default function Account({ session, setSession }) {
   function submit(event) {
     event.preventDefault();
     const fields = new FormData(event.currentTarget);
-    const phoneNumber = phone.replace(/[ ()-]/g, '');
+    const phoneNumber = phone;
     run(async () => {
+      if ((step === 'sign-in' || step === 'phone') && !isPossiblePhoneNumber(phoneNumber || ''))
+        throw new Error('Enter a valid phone number for the selected country.');
       if (step === 'sign-in') {
         setSession(await accountRequest('customer/login', { phoneNumber, password: fields.get('password') }));
       } else if (step === 'phone') {
+        if (!name.trim()) throw new Error('Enter your full name.');
         const result = await accountRequest('phone-verification/request', { phoneNumber });
         setChallenge(result.challengeId);
         setStep('verify');
@@ -67,7 +75,7 @@ export default function Account({ session, setSession }) {
         if (new TextEncoder().encode(password).length > 72)
           throw new Error('Use a password of at most 72 bytes.');
         setSession(await accountRequest('customer/register', {
-          fullName: fields.get('name').trim(), password, verificationReceipt: receipt,
+          fullName: name.trim(), email: email.trim(), password, verificationReceipt: receipt,
         }));
         begin('sign-in');
       }
@@ -91,16 +99,25 @@ export default function Account({ session, setSession }) {
     <h1>{signingIn ? 'Customer Sign In' : 'Create an Account'}</h1>
     <form key={step} onSubmit={submit}>
       <fieldset disabled={busy}>
-        {(signingIn || step === 'phone') && <label>Phone number
-          <input name="phone" type="tel" autoComplete="tel" placeholder="+14045550123" required
-            value={phone} onChange={(event) => setPhone(event.target.value)} />
-        </label>}
+        {step === 'phone' && <>
+          <label>Full name
+            <input name="name" autoComplete="name" maxLength={100} required value={name}
+              onChange={(event) => setName(event.target.value)} />
+          </label>
+          <label>Email
+            <input name="email" type="email" autoComplete="email" maxLength={254} required value={email}
+              onChange={(event) => setEmail(event.target.value)} />
+          </label>
+        </>}
+        {(signingIn || step === 'phone') && <div className="account-phone">
+          <label htmlFor="account-phone">Phone number</label>
+          <PhoneInput id="account-phone" name="phone" flags={flags} defaultCountry="US" international
+            countryCallingCodeEditable={false} autoComplete="tel" required value={phone} onChange={setPhone} />
+        </div>}
         {step === 'verify' && <label>Six-digit verification code
           <input name="code" autoComplete="one-time-code" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} required />
         </label>}
-        {step === 'register' && <label>Full name
-          <input name="name" autoComplete="name" maxLength={100} required />
-        </label>}
+        {step === 'register' && <p>{name} · {email}</p>}
         {(signingIn || step === 'register') && <label>Password
           <input name="password" type="password" autoComplete={signingIn ? 'current-password' : 'new-password'}
             minLength={signingIn ? undefined : 6} required />

@@ -37,6 +37,9 @@ CREATE TABLE IF NOT EXISTS customers (
     is_local_test boolean NOT NULL
 );
 
+-- Existing customers may predate email collection.
+ALTER TABLE customers ADD COLUMN IF NOT EXISTS email text;
+
 CREATE TABLE IF NOT EXISTS customer_sessions (
     token_hash bytea PRIMARY KEY,
     customer_id uuid NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
