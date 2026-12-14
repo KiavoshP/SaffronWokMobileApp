@@ -24,6 +24,7 @@
     <MauiImage Include="Resources/Images/nav_*.svg" BaseSize="24,24" />
     <MauiFont Include="Resources/Fonts/Inter-*.ttf" />
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="libphonenumber-csharp" Version="9.0.45" />
     <ProjectReference Include="../SaffronWok.Shared/SaffronWok.Shared.csproj" />
   </ItemGroup>
 </Project>

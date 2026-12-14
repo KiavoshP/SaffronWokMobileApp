@@ -1,3 +1,4 @@
+using System.Net.Mail;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
@@ -125,7 +126,7 @@ public sealed partial class AccountPage : ContentPage
         accountStatus.Text = "";
         heading.Text = registering ? "Create an Account" : "Customer Sign In";
         phoneField.IsVisible = !registering;
-        nameField.IsVisible = verify.IsVisible = registering;
+        nameField.IsVisible = emailField.IsVisible = verify.IsVisible = registering;
         verify.Text = "Verify your phone number";
         submit.Text = registering ? "Create account" : "Sign in";
         switchMode.Text = registering ? "Back to sign in" : "Create an account";
@@ -133,7 +134,7 @@ public sealed partial class AccountPage : ContentPage
 
     private async void VerifyClicked(object? sender, EventArgs args)
     {
-        if (busy)
+        if (busy || !ValidateRegistrationDetails())
             return;
 
         var page = new PhoneVerificationPage(api, successfulReceipt =>
@@ -145,8 +146,21 @@ public sealed partial class AccountPage : ContentPage
         await Navigation.PushModalAsync(new NavigationPage(page));
     }
 
+    private bool ValidateRegistrationDetails()
+    {
+        var address = email.Text?.Trim();
+        accountStatus.Text = string.IsNullOrWhiteSpace(fullName.Text) ? "Enter your full name."
+            : address is null || !MailAddress.TryCreate(address, out var parsed) || parsed.Address != address
+                ? "Enter a valid email address."
+                : "";
+        return accountStatus.Text.Length == 0;
+    }
+
     private async void SubmitClicked(object? sender, EventArgs args) => await WhileBusyAsync(async () =>
     {
+        if (registering && !ValidateRegistrationDetails())
+            return;
+
         if (registering && receipt is null)
         {
             accountStatus.Text = "Verify your phone number first.";
@@ -162,7 +176,7 @@ public sealed partial class AccountPage : ContentPage
 
         var enteredPhone = string.Concat((phoneNumber.Text ?? "").Where(character => !char.IsWhiteSpace(character)));
         using var response = registering
-            ? await api.PostAsJsonAsync("api/customer/register", new RegisterCustomer(fullName.Text ?? "", enteredPassword, receipt!))
+            ? await api.PostAsJsonAsync("api/customer/register", new RegisterCustomer(fullName.Text.Trim(), enteredPassword, receipt!, email.Text.Trim()))
             : await api.PostAsJsonAsync("api/customer/login", new SignInCustomer(enteredPhone, enteredPassword));
         if (!response.IsSuccessStatusCode)
         {
@@ -295,7 +309,7 @@ public sealed partial class AccountPage : ContentPage
     {
         registering = false;
         phoneField.IsVisible = true;
-        nameField.IsVisible = verify.IsVisible = false;
+        nameField.IsVisible = emailField.IsVisible = verify.IsVisible = false;
         submit.Text = "Sign in";
         switchMode.Text = "Create an account";
     }

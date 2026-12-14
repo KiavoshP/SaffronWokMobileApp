@@ -1,3 +1,5 @@
+using System.Globalization;
+using PhoneNumbers;
 using System.Net;
 using System.Net.Http.Json;
 using Microsoft.Maui.Storage;
@@ -10,6 +12,10 @@ public sealed partial class PhoneVerificationPage : ContentPage
     private readonly HttpClient api;
     private readonly Action<PhoneVerificationReceipt>? verified;
     private Guid? challenge;
+    private static readonly PhoneNumberUtil Numbers = PhoneNumberUtil.GetInstance();
+    private static readonly CountryOption[] Countries = Numbers.GetSupportedRegions()
+        .Select(region => new CountryOption(region, Numbers.GetCountryCodeForRegion(region)))
+        .OrderBy(option => option.Name).ToArray();
 
     public PhoneVerificationPage(HttpClient api, Action<PhoneVerificationReceipt>? verified = null)
     {
@@ -19,21 +25,44 @@ public sealed partial class PhoneVerificationPage : ContentPage
         cancel.IsVisible = verified is not null;
         request.Clicked += async (_, _) => await SubmitAsync(RequestCodeAsync);
         confirm.Clicked += async (_, _) => await SubmitAsync(ConfirmCodeAsync);
-        phone.TextChanged += (_, _) =>
+        country.ItemsSource = Countries;
+        country.ItemDisplayBinding = new Binding(nameof(CountryOption.Label));
+        country.SelectedIndexChanged += (_, _) =>
         {
-            challenge = null;
-            code.Text = "";
-            codeFields.IsVisible = false;
-            request.Text = "Request code";
-            status.Text = "";
+            callingCode.Text = country.SelectedItem is CountryOption option ? $"+{option.Code}" : "";
+            ResetChallenge();
         };
+        country.SelectedItem = Countries.First(option => option.Region == "US");
+        phone.TextChanged += (_, _) => ResetChallenge();
+    }
+
+    private void ResetChallenge()
+    {
+        challenge = null;
+        code.Text = "";
+        codeFields.IsVisible = false;
+        request.Text = "Request code";
+        status.Text = "";
+    }
+
+    private sealed record CountryOption(string Region, int Code)
+    {
+        public string Name
+        {
+            get
+            {
+                try { return new RegionInfo(Region).EnglishName; }
+                catch (ArgumentException) { return Region; }
+            }
+        }
+        public string Label => $"{string.Concat(Region.Select(letter => char.ConvertFromUtf32(0x1F1E6 + letter - 'A')))} {Name}";
     }
 
     private async void CancelClicked(object? sender, EventArgs args) => await Navigation.PopModalAsync();
 
     private async Task SubmitAsync(Func<Task> submit)
     {
-        phone.IsEnabled = request.IsEnabled = confirm.IsEnabled = cancel.IsEnabled = false;
+        country.IsEnabled = phone.IsEnabled = request.IsEnabled = confirm.IsEnabled = cancel.IsEnabled = false;
         try
         {
             await submit();
@@ -44,13 +73,35 @@ public sealed partial class PhoneVerificationPage : ContentPage
         }
         finally
         {
-            phone.IsEnabled = request.IsEnabled = confirm.IsEnabled = cancel.IsEnabled = true;
+            country.IsEnabled = phone.IsEnabled = request.IsEnabled = confirm.IsEnabled = cancel.IsEnabled = true;
         }
     }
 
     private async Task RequestCodeAsync()
     {
-        var enteredPhone = string.Concat((phone.Text ?? "").Where(character => !char.IsWhiteSpace(character)));
+        if (country.SelectedItem is not CountryOption option || string.IsNullOrWhiteSpace(phone.Text))
+        {
+            status.Text = "Choose a country and enter your phone number.";
+            return;
+        }
+
+        string enteredPhone;
+        try
+        {
+            var number = Numbers.Parse(phone.Text, option.Region);
+            if (!Numbers.IsPossibleNumber(number) || number.HasExtension)
+            {
+                status.Text = "Enter a valid phone number.";
+                return;
+            }
+            enteredPhone = Numbers.Format(number, PhoneNumberFormat.E164);
+        }
+        catch (NumberParseException)
+        {
+            status.Text = "Enter a valid phone number.";
+            return;
+        }
+
         using var response = await api.PostAsJsonAsync("api/phone-verification/request",
             new RequestPhoneCode(enteredPhone));
         if (!response.IsSuccessStatusCode)

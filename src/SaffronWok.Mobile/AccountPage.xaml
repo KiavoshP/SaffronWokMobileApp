@@ -21,6 +21,11 @@
                             <Entry x:Name="fullName" Placeholder="Full name" MaxLength="100"
                                    SemanticProperties.Description="Full name" />
                         </Border>
+                        <Border x:Name="emailField" IsVisible="False" Padding="10,0" StrokeShape="RoundRectangle 12"
+                                Stroke="{StaticResource BorderStrongBrush}" BackgroundColor="{StaticResource BgCanvas}">
+                            <Entry x:Name="email" Placeholder="Email address" Keyboard="Email" MaxLength="254"
+                                   SemanticProperties.Description="Email address" />
+                        </Border>
                         <Border x:Name="phoneField" Padding="10,0" StrokeShape="RoundRectangle 12"
                                 Stroke="{StaticResource BorderStrongBrush}" BackgroundColor="{StaticResource BgCanvas}">
                             <Entry x:Name="phoneNumber" Placeholder="+1 404 555 0123" Keyboard="Telephone"
