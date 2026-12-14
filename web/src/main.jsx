@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { directions, eventDate, photoUrl, price, requestCatalog } from './catalog';
 import { defaultMenuEvent, homeEvents } from "./eventLocation";
 import './styles.css';
+import Account from './Account';
 
 const tabs = ['Home', 'Menu', 'User', 'Rewards', 'Locator'];
 const route = () => tabs.find((tab) => '#' + tab.toLowerCase() === location.hash) || 'Home';
@@ -194,6 +195,7 @@ function Locator({ events, focused, openMenu }) {
 
 function App() {
   const [tab, setTab] = useState(route);
+  const [session, setSession] = useState(null);
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -247,7 +249,7 @@ function App() {
       </a>)}
     </nav>
     <main className="screen">
-      {tab === 'User' ? <section className="surface message"><h1>Customer Sign In</h1><p>Sign-in and registration are coming soon.</p></section>
+      {tab === 'User' ? <Account session={session} setSession={setSession} />
       : tab === 'Rewards' ? <><h1>SaffronWok Rewards</h1><section className="surface rewards message"><h2 className="eyebrow">🔥 Ember Club</h2>
         <p>Provide your phone number at the register to collect points.</p><p>The Rewards page is coming soon.</p></section></>
       : error ? <section className="surface message" role="status"><h1>Events could not load</h1><button onClick={() => { setError(false); setRetry(retry + 1); }}>Retry loading events</button></section>

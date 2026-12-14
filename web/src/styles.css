@@ -83,3 +83,11 @@ dialog::backdrop{background:#000a}
  .screen{padding:28px}
  .menu-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+.account{max-width:420px;margin-inline:auto}
+.account fieldset{display:grid;gap:12px;border:0;margin:14px 0 0;padding:0;min-width:0}
+.account label{display:grid;gap:6px;font-size:.875rem}
+.account input{width:100%;font:inherit;font-size:1rem;color:inherit;background:#09090b;border:1px solid var(--border);border-radius:11px;padding:10px 12px}
+.account fieldset button,.account fieldset p{margin:0}
+.account-submit{background:var(--amber);color:#18181b;font-weight:700}
+.account [role=alert]{color:#fecaca}
+.account button:disabled{opacity:.6;cursor:wait}
