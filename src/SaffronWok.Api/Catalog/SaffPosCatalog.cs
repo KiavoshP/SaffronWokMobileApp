@@ -64,7 +64,22 @@ internal sealed class SaffPosCatalog(HttpClient client)
             catch (Exception exception) when (exception is HttpRequestException or JsonException or InvalidDataException ||
                 exception is OperationCanceledException && !context.HttpContext.RequestAborted.IsCancellationRequested)
             {
-                app.Logger.LogWarning("The SaffPOS catalog did not return a usable response.");
+                switch (exception)
+                {
+                    case HttpRequestException http:
+                        app.Logger.LogWarning("SaffPOS catalog request failed. HTTP status: {Status}; transport error: {HttpError}.",
+                            (int?)http.StatusCode, http.HttpRequestError);
+                        break;
+                    case JsonException json:
+                        app.Logger.LogWarning("SaffPOS catalog JSON did not match the contract. Path: {JsonPath}.", json.Path);
+                        break;
+                    case InvalidDataException:
+                        app.Logger.LogWarning("SaffPOS catalog response failed validation.");
+                        break;
+                    default:
+                        app.Logger.LogWarning("SaffPOS catalog request timed out.");
+                        break;
+                }
                 return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
             }
         });
