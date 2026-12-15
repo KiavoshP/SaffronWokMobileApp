@@ -108,3 +108,12 @@ dialog::backdrop{background:#000a}
 .history-description{display:block;margin:4px 0 0 12px;color:var(--muted);font-size:.8rem}
 .reward-qr{display:grid;justify-items:center;gap:12px;padding:12px}
 .reward-qr img{width:min(100%,260px);height:auto}
+.history-item{display:flex;justify-content:flex-start;text-align:left;gap:10px;width:100%}
+.history-item .history-description{margin-left:0}
+.history-dialog > button{margin:12px 8px 0 0}
+.history-dialog form{margin-top:12px}
+.history-dialog .history-line:first-child{border-top:0}
+.account-sections{margin-top:14px}
+.account-sections button{margin-top:0;flex:1}
+.account-settings{margin-top:12px}
+.account-settings form + form{margin-top:14px;border-top:1px solid var(--border)}

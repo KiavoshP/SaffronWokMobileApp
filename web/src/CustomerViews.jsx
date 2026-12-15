@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { photoUrl, price } from './catalog';
 
 async function customerRequest(resource, token, options = {}) {
@@ -34,30 +34,64 @@ function OrderPhoto({ line }) {
     onError={() => setIndex((current) => current + 1)} /> : null;
 }
 
+function EditHistoryItem({ line, currency, onSave }) {
+  return <form className="draft-item" onSubmit={(event) => {
+    event.preventDefault();
+    const fields = new FormData(event.currentTarget);
+    onSave(line, Number(fields.get('quantity')), fields.get('notes'));
+  }}>
+    <OrderPhoto line={line} />
+    <h3>{line.name}</h3>
+    {line.description && <p>{line.description}</p>}
+    {line.totalCents != null && <p>{price(line.totalCents / 100, currency)} on the original order</p>}
+    <label>Quantity <input name="quantity" type="number" min="1" max="99" step="1"
+      defaultValue={Math.max(1, Math.min(99, line.quantity))} required /></label>
+    <label>Notes <input name="notes" defaultValue={line.notes || ''} maxLength={250} /></label>
+    <button type="submit">Add edited copy to draft cart</button>
+  </form>;
+}
+
+function HistoryDialog({ order, onClose, onAdd }) {
+  const dialog = useRef(null);
+  const [selected, setSelected] = useState(order.items.length === 1 ? order.items[0] : null);
+  useEffect(() => {
+    const element = dialog.current;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  return <dialog ref={dialog} className="account history-dialog" onCancel={onClose} aria-labelledby="history-heading">
+    <h2 id="history-heading">Order {order.orderNumber || order.orderId}</h2>
+    {selected ? <>
+      <EditHistoryItem key={selected.lineId} line={selected} currency={order.currency} onSave={(...args) => {
+        onAdd(...args);
+        onClose();
+      }} />
+      {order.items.length > 1 && <button onClick={() => setSelected(null)}>Back to items</button>}
+    </> : <div className="stop-list">
+      {order.items.length === 0 && <p>No item details are available.</p>}
+      {order.items.map((line) => <div className="history-line" key={line.lineId}>
+        <button className="history-item" onClick={() => setSelected(line)}>
+          <OrderPhoto line={line} />
+          <span><strong>{line.quantity} × {line.name}</strong>
+            {line.description && <span className="history-description">{line.description}</span>}</span>
+        </button>
+        <button className="history-add" aria-label={'Add ' + line.name + ' to draft cart'}
+          onClick={() => { onAdd(line); onClose(); }}>+</button>
+      </div>)}
+    </div>}
+    <button onClick={onClose}>Close</button>
+  </dialog>;
+}
+
 export function OrderHistory({ token, cart, setCart }) {
   const history = useCustomerData('orders', token);
   const [cartOpen, setCartOpen] = useState(false);
-  const [extra, setExtra] = useState(null);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [pageError, setPageError] = useState(false);
-  const orders = [...(history?.data?.orders || []), ...(extra?.orders || [])];
-  const cursor = extra ? extra.nextCursor : history?.data?.nextCursor;
+  const [selectedOrder, setSelectedOrder] = useState(null);
+  const orders = Array.isArray(history?.data?.orders) ? history.data.orders.slice(0, 3) : [];
 
-  async function loadMore() {
-    setLoadingMore(true);
-    setPageError(false);
-    try {
-      const page = await customerRequest('orders?cursor=' + encodeURIComponent(cursor), token);
-      if (!Array.isArray(page.orders)) throw new Error('Invalid order page');
-      setExtra({ orders: [...(extra?.orders || []), ...page.orders], nextCursor: page.nextCursor });
-    } catch {
-      setPageError(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-  function add(line) {
-    setCart((items) => [...items, { id: crypto.randomUUID(), name: line.name, quantity: line.quantity, notes: line.notes || '' }]);
+  function add(line, quantity = line.quantity, notes = line.notes || '') {
+    setCart((items) => [...items, { id: crypto.randomUUID(), name: line.name, quantity, notes }]);
     setCartOpen(true);
   }
 
@@ -66,22 +100,13 @@ export function OrderHistory({ token, cart, setCart }) {
     {history === null ? <p role="status">Loading orders…</p>
       : !Array.isArray(history.data?.orders) ? <p role="status">Order history is temporarily unavailable.</p>
       : orders.length === 0 ? <a className="button" href="#menu">Order now</a>
-      : orders.map((order) => <article className="surface history-order" key={order.orderId}>
-        <h3>Order {order.orderNumber || order.orderId}</h3>
-        <p>{order.status} · {new Date(order.placedAt).toLocaleDateString()}</p>
-        {order.items.map((line) => <div className="history-line" key={line.lineId}>
-          <OrderPhoto line={line} />
-          <details>
-            <summary>{line.quantity} × {line.name}{line.description && <span className="history-description">{line.description}</span>}</summary>
-            {line.notes && <p>{line.notes}</p>}
-            {line.totalCents != null && <p>{price(line.totalCents / 100, order.currency)}</p>}
-            <button onClick={() => add(line)}>Copy and edit</button>
-          </details>
-          <button className="history-add" aria-label={'Add ' + line.name + ' to draft cart'} onClick={() => add(line)}>+</button>
-        </div>)}
-      </article>)}
-    {cursor && <button disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load older orders'}</button>}
-    {pageError && <p role="alert">Older orders could not load. Try again.</p>}
+      : orders.map((order) => <button className="surface history-order history-item" key={order.orderId}
+        onClick={() => setSelectedOrder(order)}>
+        {order.items[0] && <OrderPhoto line={order.items[0]} />}
+        <span><strong>Order {order.orderNumber || order.orderId}</strong>
+          <span className="history-description">{order.status} · {new Date(order.placedAt).toLocaleDateString()}</span></span>
+      </button>)}
+    {selectedOrder && <HistoryDialog order={selectedOrder} onAdd={add} onClose={() => setSelectedOrder(null)} />}
     {cart.length > 0 && <details className="surface history-order" open={cartOpen}
       onToggle={(event) => setCartOpen(event.currentTarget.open)}>
       <summary>Draft cart</summary>

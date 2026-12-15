@@ -26,6 +26,8 @@ async function accountRequest(path, body, token) {
 
 export default function Account({ session, setSession, cart, setCart }) {
   const [step, setStep] = useState('sign-in');
+  const [section, setSection] = useState('orders');
+  const [notice, setNotice] = useState('');
   const [phone, setPhone] = useState();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -36,6 +38,7 @@ export default function Account({ session, setSession, cart, setCart }) {
 
   function begin(next) {
     setStep(next);
+    setSection('orders');
     setChallenge(null);
     setReceipt(null);
     setError('');
@@ -44,6 +47,7 @@ export default function Account({ session, setSession, cart, setCart }) {
   async function run(action) {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       await action();
     } catch (failure) {
@@ -83,21 +87,94 @@ export default function Account({ session, setSession, cart, setCart }) {
     });
   }
 
+  function saveSettings(event, action) {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const fields = new FormData(form);
+    if (action === 'delete' && !window.confirm(
+      'Delete your SaffronWok account? This cannot be undone. SaffPOS order and points records are kept.'
+    )) return;
+
+    run(async () => {
+      const currentPassword = fields.get('currentPassword');
+      if (action === 'name') {
+        const fullName = fields.get('fullName').trim();
+        if (!fullName) throw new Error('Enter your full name.');
+        const profile = await accountRequest('customer/settings/name', { fullName }, session.token);
+        setSession({ ...session, profile });
+        setNotice('Name updated.');
+        return;
+      }
+
+      if (action === 'password') {
+        const newPassword = fields.get('newPassword');
+        if (newPassword !== fields.get('confirmPassword'))
+          throw new Error('The new passwords do not match.');
+        if (new TextEncoder().encode(newPassword).length > 72)
+          throw new Error('Use a new password of at most 72 UTF-8 bytes.');
+
+        await accountRequest('customer/settings/password', { currentPassword, newPassword }, session.token);
+      } else {
+        await accountRequest('customer/settings/delete', { currentPassword }, session.token);
+        setPhone(undefined);
+        setName('');
+        setEmail('');
+      }
+      form.reset();
+      setSession(null);
+      begin('sign-in');
+      setNotice(action === 'password' ? 'Password changed. Sign in with your new password.' : 'Account deleted.');
+    });
+  }
+
   if (session) return <section className="surface message account">
     <h1>{session.profile.fullName}</h1>
     <p>{session.profile.phoneNumber}</p>
-    <OrderHistory key={session.token} token={session.token} cart={cart} setCart={setCart} />
-    {error && <p role="alert">{error}</p>}
-    <button disabled={busy} onClick={() => run(async () => {
-      await accountRequest('customer/logout', undefined, session.token);
-      setSession(null);
-      begin('sign-in');
-    })}>Sign out</button>
+    <nav className="filters account-sections" aria-label="Account sections">
+      <button aria-pressed={section === 'orders'} onClick={() => { setSection('orders'); setError(''); setNotice(''); }}>Last Orders</button>
+      <button aria-pressed={section === 'settings'} onClick={() => { setSection('settings'); setError(''); setNotice(''); }}>Settings</button>
+    </nav>
+    {section === 'orders' ? <OrderHistory key={session.token} token={session.token} cart={cart} setCart={setCart} />
+      : <section className="account-settings">
+        <h2>Settings</h2>
+        {error && <p role="alert">{error}</p>}
+        {notice && <p role="status">{notice}</p>}
+        <form onSubmit={(event) => saveSettings(event, 'name')}>
+          <fieldset disabled={busy}>
+            <label>Full name <input name="fullName" defaultValue={session.profile.fullName}
+              autoComplete="name" required maxLength={100} /></label>
+            <button type="submit">Save name</button>
+          </fieldset>
+        </form>
+        <form onSubmit={(event) => saveSettings(event, 'password')}>
+          <fieldset disabled={busy}>
+            <h3>Change password</h3>
+            <label>Current password <input name="currentPassword" type="password" autoComplete="current-password" required /></label>
+            <label>New password <input name="newPassword" type="password" autoComplete="new-password" minLength={6} required /></label>
+            <label>Confirm new password <input name="confirmPassword" type="password" autoComplete="new-password" required /></label>
+            <button type="submit">Change password</button>
+          </fieldset>
+        </form>
+        <form onSubmit={(event) => saveSettings(event, 'delete')}>
+          <fieldset disabled={busy}>
+            <h3>Delete account</h3>
+            <p>Deletes your SaffronWok sign-in. SaffPOS keeps its order and points records.</p>
+            <label>Password to confirm deletion <input name="currentPassword" type="password" autoComplete="current-password" required /></label>
+            <button type="submit">Delete account</button>
+          </fieldset>
+        </form>
+        <button disabled={busy} onClick={() => run(async () => {
+          await accountRequest('customer/logout', undefined, session.token);
+          setSession(null);
+          begin('sign-in');
+        })}>Sign out</button>
+      </section>}
   </section>;
 
   const signingIn = step === 'sign-in';
   return <section className="surface message account">
     <h1>{signingIn ? 'Customer Sign In' : 'Create an Account'}</h1>
+    {notice && <p role="status">{notice}</p>}
     <form key={step} onSubmit={submit}>
       <fieldset disabled={busy}>
         {step === 'phone' && <>

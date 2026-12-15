@@ -199,7 +199,7 @@ function App() {
   const [session, setSession] = useState(null);
   const [cart, setCart] = useState([]);
   function changeSession(next) {
-    setCart([]);
+    if (next?.token !== session?.token) setCart([]);
     setSession(next);
   }
   const [catalog, setCatalog] = useState(null);

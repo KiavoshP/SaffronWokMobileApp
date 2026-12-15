@@ -123,6 +123,7 @@ internal sealed class RewardQrEndpoints
             UPDATE reward_qr_codes
             SET checkout_id = @checkout
             WHERE token_hash = @hash AND expires_at > clock_timestamp() AND confirmed_at IS NULL
+                AND customer_id IS NOT NULL
                 AND (checkout_id IS NULL OR checkout_id = @checkout)
             RETURNING id, pos_customer_ref, tier_id, expires_at
             """);

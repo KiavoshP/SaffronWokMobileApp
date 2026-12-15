@@ -23,6 +23,9 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         group.MapPost("/register", RegisterAsync).RequireRateLimiting("phone-verification");
         group.MapPost("/login", LoginAsync).RequireRateLimiting("phone-verification");
         group.MapGet("/me", ProfileAsync);
+        group.MapPost("/settings/name", UpdateNameAsync);
+        group.MapPost("/settings/password", ChangePasswordAsync).RequireRateLimiting("phone-verification");
+        group.MapPost("/settings/delete", DeleteAccountAsync).RequireRateLimiting("phone-verification");
         group.MapPost("/logout", LogoutAsync);
         if (!useLoyalty)
             return;
@@ -105,13 +108,25 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
             return Results.Unauthorized();
 
         var (token, hash) = NewSessionToken();
-        await using var insert = database.CreateCommand("""
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        await using (var check = new NpgsqlCommand("""
+            SELECT id FROM customers WHERE id = @id AND password_hash = @password_hash FOR SHARE
+            """, connection, transaction))
+        {
+            check.Parameters.AddWithValue("id", customer.Id);
+            check.Parameters.AddWithValue("password_hash", passwordHash);
+            if (await check.ExecuteScalarAsync(cancellation) is null)
+                return Results.Unauthorized();
+        }
+        await using var insert = new NpgsqlCommand("""
             INSERT INTO customer_sessions (token_hash, customer_id, expires_at)
             VALUES (@hash, @id, now() + interval '1 hour')
-            """);
+            """, connection, transaction);
         insert.Parameters.AddWithValue("hash", hash);
         insert.Parameters.AddWithValue("id", customer.Id);
         await insert.ExecuteNonQueryAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
         return Results.Ok(new CustomerSession(token, customer));
     }
 
@@ -178,6 +193,90 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         {
             return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
         }
+    }
+
+    private async Task<IResult> UpdateNameAsync(HttpContext context, UpdateCustomerName request, CancellationToken cancellation)
+    {
+        if (await ResolveProfileAsync(context, cancellation) is not { } profile)
+            return Results.Unauthorized();
+        var name = request.FullName?.Trim();
+        if (string.IsNullOrEmpty(name) || name.Length > 100 || name.Any(char.IsControl))
+            return Results.BadRequest("Enter a name between 1 and 100 characters.");
+
+        await using var command = database.CreateCommand("UPDATE customers SET full_name = @name WHERE id = @id");
+        command.Parameters.AddWithValue("name", name);
+        command.Parameters.AddWithValue("id", profile.Id);
+        return await command.ExecuteNonQueryAsync(cancellation) == 1
+            ? Results.Ok(profile with { FullName = name })
+            : Results.Unauthorized();
+    }
+
+    private async Task<IResult> ChangePasswordAsync(HttpContext context, ChangeCustomerPassword request, CancellationToken cancellation)
+    {
+        if (await ResolveProfileAsync(context, cancellation) is not { } profile)
+            return Results.Unauthorized();
+        if (!ValidPassword(request.NewPassword) || request.NewPassword == request.CurrentPassword)
+            return Results.BadRequest("Use a different password with at least 6 characters and at most 72 UTF-8 bytes.");
+        if (await CurrentHashAsync(profile.Id, request.CurrentPassword, cancellation) is not { } currentHash)
+            return Results.BadRequest("The current password is incorrect.");
+
+        var newHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword, 12);
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        await using var command = new NpgsqlCommand("""
+            UPDATE customers SET password_hash = @new_hash
+            WHERE id = @id AND password_hash = @current_hash
+            """, connection, transaction);
+        command.Parameters.AddWithValue("id", profile.Id);
+        command.Parameters.AddWithValue("current_hash", currentHash);
+        command.Parameters.AddWithValue("new_hash", newHash);
+        if (await command.ExecuteNonQueryAsync(cancellation) != 1)
+            return Results.Conflict("Account settings changed. Sign in and try again.");
+
+        await using var revoke = new NpgsqlCommand(
+            "DELETE FROM customer_sessions WHERE customer_id = @id", connection, transaction);
+        revoke.Parameters.AddWithValue("id", profile.Id);
+        await revoke.ExecuteNonQueryAsync(cancellation);
+        await transaction.CommitAsync(cancellation);
+        return Results.NoContent();
+    }
+
+    private async Task<IResult> DeleteAccountAsync(HttpContext context, DeleteCustomerAccount request, CancellationToken cancellation)
+    {
+        if (await ResolveProfileAsync(context, cancellation) is not { } profile)
+            return Results.Unauthorized();
+        if (await CurrentHashAsync(profile.Id, request.CurrentPassword, cancellation) is not { } currentHash)
+            return Results.BadRequest("The current password is incorrect.");
+
+        // Invalidate any outstanding verification material for this phone in the same operation.
+        await using var command = database.CreateCommand("""
+            WITH deleted AS (
+                DELETE FROM customers WHERE id = @id AND password_hash = @current_hash RETURNING phone
+            ), challenges AS (
+                DELETE FROM phone_verification_challenges WHERE phone IN (SELECT phone FROM deleted) RETURNING id
+            ), queue AS (
+                DELETE FROM phone_verification_sms_queue WHERE id IN (SELECT id FROM challenges)
+            ), receipts AS (
+                DELETE FROM phone_verification_receipts WHERE phone IN (SELECT phone FROM deleted)
+            )
+            SELECT EXISTS (SELECT FROM deleted)
+            """);
+        command.Parameters.AddWithValue("id", profile.Id);
+        command.Parameters.AddWithValue("current_hash", currentHash);
+        return await command.ExecuteScalarAsync(cancellation) is true
+            ? Results.NoContent()
+            : Results.Conflict("Account settings changed. Sign in and try again.");
+    }
+
+    private async Task<string?> CurrentHashAsync(Guid customerId, string? password, CancellationToken cancellation)
+    {
+        if (!ValidPassword(password))
+            return null;
+
+        await using var command = database.CreateCommand("SELECT password_hash FROM customers WHERE id = @id");
+        command.Parameters.AddWithValue("id", customerId);
+        return await command.ExecuteScalarAsync(cancellation) is string hash && BCrypt.Net.BCrypt.Verify(password, hash)
+            ? hash : null;
     }
 
     private async Task<IResult> LogoutAsync(HttpContext context, CancellationToken cancellation)

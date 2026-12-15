@@ -63,7 +63,7 @@ CREATE INDEX IF NOT EXISTS ix_customer_sessions_expires_at ON customer_sessions 
 
 CREATE TABLE IF NOT EXISTS reward_qr_codes (
     id uuid PRIMARY KEY,
-    customer_id uuid NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
+    customer_id uuid REFERENCES customers (id) ON DELETE SET NULL,
     pos_customer_ref uuid NOT NULL,
     tier_id integer NOT NULL CHECK (tier_id BETWEEN 1 AND 5),
     token_hash bytea NOT NULL UNIQUE,
@@ -72,3 +72,9 @@ CREATE TABLE IF NOT EXISTS reward_qr_codes (
     pos_redemption_id uuid UNIQUE,
     confirmed_at timestamptz
 );
+
+
+ALTER TABLE reward_qr_codes ALTER COLUMN customer_id DROP NOT NULL;
+ALTER TABLE reward_qr_codes DROP CONSTRAINT IF EXISTS reward_qr_codes_customer_id_fkey;
+ALTER TABLE reward_qr_codes ADD CONSTRAINT reward_qr_codes_customer_id_fkey
+    FOREIGN KEY (customer_id) REFERENCES customers (id) ON DELETE SET NULL;
