@@ -15,6 +15,7 @@
                         <Label x:Name="heading" Text="Customer Sign In" FontSize="18" FontFamily="InterExtraBold"
                                VerticalOptions="Center" SemanticProperties.HeadingLevel="Level1" />
                     </HorizontalStackLayout>
+                    <Label x:Name="accountNotice" IsVisible="False" TextColor="{StaticResource AccentEmeraldSoft}" />
                     <VerticalStackLayout x:Name="credentials" Spacing="12">
                         <Border x:Name="nameField" IsVisible="False" Padding="10,0" StrokeShape="RoundRectangle 12"
                                 Stroke="{StaticResource BorderStrongBrush}" BackgroundColor="{StaticResource BgCanvas}">
@@ -49,8 +50,34 @@
                             <Label x:Name="sessionStatus" Text="1-hour sliding session active"
                                    FontSize="12" TextColor="{StaticResource AccentEmeraldSoft}" />
                         </Border>
-                        <VerticalStackLayout x:Name="orderHistory" Spacing="10" />
-                        <VerticalStackLayout x:Name="draftCart" Spacing="10" />
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button x:Name="lastOrdersTab" Text="Last Orders" Clicked="LastOrdersClicked" />
+                            <Button x:Name="settingsTab" Grid.Column="1" Text="Settings" Clicked="SettingsClicked" />
+                        </Grid>
+                        <VerticalStackLayout x:Name="lastOrdersPanel" Spacing="10">
+                            <VerticalStackLayout x:Name="orderHistory" Spacing="10" />
+                            <VerticalStackLayout x:Name="draftCart" Spacing="10" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout x:Name="settingsPanel" IsVisible="False" Spacing="8">
+                            <Label Text="Settings" FontFamily="InterBold" FontSize="18" />
+                            <Entry x:Name="settingsName" Placeholder="Full name" MaxLength="100"
+                                   SemanticProperties.Description="Full name" />
+                            <Button Text="Save name" Clicked="SaveNameClicked" />
+                            <Label Text="Change password" FontFamily="InterBold" />
+                            <Entry x:Name="currentPassword" Placeholder="Current password" IsPassword="True"
+                                   SemanticProperties.Description="Current password" />
+                            <Entry x:Name="newPassword" Placeholder="New password" IsPassword="True"
+                                   SemanticProperties.Description="New password" />
+                            <Entry x:Name="confirmPassword" Placeholder="Confirm new password" IsPassword="True"
+                                   SemanticProperties.Description="Confirm new password" />
+                            <Button Text="Change password" Clicked="ChangePasswordClicked" />
+                            <Label Text="Delete account" FontFamily="InterBold" />
+                            <Label Text="Deletes your SaffronWok sign-in. SaffPOS keeps its order and points records."
+                                   TextColor="{StaticResource TextMuted}" />
+                            <Entry x:Name="deletePassword" Placeholder="Password to confirm deletion" IsPassword="True"
+                                   SemanticProperties.Description="Password to confirm deletion" />
+                            <Button Text="Delete account" Clicked="DeleteAccountClicked" />
+                        </VerticalStackLayout>
                         <Button Text="Sign out" Clicked="SignOutClicked" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="demoAccount" IsVisible="False" Spacing="10">
