@@ -26,6 +26,19 @@ CREATE TABLE IF NOT EXISTS phone_verification_sms_queue (
     leased_until timestamptz
 );
 
+ALTER TABLE phone_verification_sms_queue
+    ADD COLUMN IF NOT EXISTS dispatch_state text,
+    ADD COLUMN IF NOT EXISTS dispatch_attempts integer NOT NULL DEFAULT 0;
+
+-- Keep outcomes after a job is requeued, acknowledged or purged so retries can replay them.
+CREATE TABLE IF NOT EXISTS phone_verification_sms_outcomes (
+    job_id uuid NOT NULL,
+    lease_id uuid NOT NULL,
+    outcome text NOT NULL,
+    response_state text NOT NULL,
+    PRIMARY KEY (job_id, lease_id)
+);
+
 CREATE INDEX IF NOT EXISTS ix_phone_verification_sms_queue_expiry
     ON phone_verification_sms_queue (expires_at);
 

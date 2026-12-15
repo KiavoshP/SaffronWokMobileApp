@@ -9,6 +9,7 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
 {
     private const int MaxBatchSize = 50;
     private const int DefaultBatchSize = 10;
+    private const int MaxDispatchAttempts = 3;
 
     private readonly byte[] encryptionKey = HMACSHA256.HashData(signingKey, "saffronwok:sms-queue:v1"u8);
     private readonly byte[] workerTokenHash = SHA256.HashData(Encoding.UTF8.GetBytes(workerToken));
@@ -33,6 +34,8 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
         });
         group.MapPost("/claim", ClaimAsync);
         group.MapPost("/{id:guid}/ack", AcknowledgeAsync);
+        group.MapPost("/{id:guid}/dispatch", DispatchAsync);
+        group.MapPost("/{id:guid}/outcome", ReportOutcomeAsync);
         group.MapPost("/claim-batch", ClaimBatchAsync);
         group.MapPost("/ack-batch", AcknowledgeBatchAsync);
     }
@@ -77,10 +80,14 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
         await using var command = database.CreateCommand("""
             WITH expired AS (
                 DELETE FROM phone_verification_sms_queue WHERE expires_at <= now()
+            ), held AS (
+                UPDATE phone_verification_sms_queue
+                SET dispatch_state = 'unconfirmed'
+                WHERE dispatch_state = 'dispatching' AND leased_until <= now() AND expires_at > now()
             ), next_messages AS (
                 SELECT q.id, c.phone FROM phone_verification_sms_queue q
                 JOIN phone_verification_challenges c ON c.id = q.id
-                WHERE q.expires_at > now() AND (q.leased_until IS NULL OR q.leased_until <= now())
+                WHERE q.expires_at > now() AND q.dispatch_state IS NULL AND (q.leased_until IS NULL OR q.leased_until <= now())
                     AND c.consumed_at IS NULL AND c.attempts_remaining > 0
                 ORDER BY q.created_at, q.id
                 LIMIT @limit
@@ -109,6 +116,119 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
         return messages;
     }
 
+    private async Task<IResult> DispatchAsync(Guid id, SmsAcknowledgement request, CancellationToken cancellation)
+    {
+        if (request.LeaseId == Guid.Empty)
+            return Results.BadRequest("Supply a lease ID.");
+
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        var lease = await LockLeaseAsync(connection, transaction, id, cancellation);
+        if (LeaseConflict(lease, request.LeaseId) is { } conflict)
+            return Conflict(conflict);
+
+        await using var command = new NpgsqlCommand("""
+            UPDATE phone_verification_sms_queue
+            SET dispatch_state = 'dispatching',
+                dispatch_attempts = dispatch_attempts + CASE WHEN dispatch_state IS NULL THEN 1 ELSE 0 END
+            WHERE id = @id AND leased_until > clock_timestamp()
+            """, connection, transaction);
+        command.Parameters.AddWithValue("id", id);
+        if (await command.ExecuteNonQueryAsync(cancellation) != 1)
+            return Conflict("lease_expired");
+
+        await transaction.CommitAsync(cancellation);
+        return Results.Ok(new { JobId = id, State = "dispatching" });
+    }
+
+    private async Task<IResult> ReportOutcomeAsync(Guid id, SmsOutcome request, CancellationToken cancellation)
+    {
+        if (request.LeaseId == Guid.Empty ||
+            request.Outcome is not ("accepted" or "failed_before_send" or "unconfirmed"))
+            return Results.BadRequest("Supply a lease ID and a supported outcome.");
+
+        await using var connection = await database.OpenConnectionAsync(cancellation);
+        await using var transaction = await connection.BeginTransactionAsync(cancellation);
+        var lease = await LockLeaseAsync(connection, transaction, id, cancellation);
+
+        await using (var previous = new NpgsqlCommand("""
+            SELECT outcome, response_state FROM phone_verification_sms_outcomes
+            WHERE job_id = @id AND lease_id = @lease
+            """, connection, transaction))
+        {
+            previous.Parameters.AddWithValue("id", id);
+            previous.Parameters.AddWithValue("lease", request.LeaseId);
+            await using var reader = await previous.ExecuteReaderAsync(cancellation);
+            if (await reader.ReadAsync(cancellation))
+                return reader.GetString(0) == request.Outcome
+                    ? Results.Ok(new OutcomeReceipt(id, request.Outcome, reader.GetString(1)))
+                    : Conflict("outcome_conflict");
+        }
+
+        if (LeaseConflict(lease, request.LeaseId) is { } conflict)
+            return Conflict(conflict);
+        if (lease!.State != "dispatching")
+            return Conflict("dispatch_required");
+
+        await using var command = new NpgsqlCommand("""
+            WITH resolved AS (
+                UPDATE phone_verification_sms_queue q
+                SET dispatch_state = CASE
+                    WHEN @outcome = 'failed_before_send' AND q.dispatch_attempts < @max_attempts
+                        AND EXISTS (
+                            SELECT FROM phone_verification_challenges c WHERE c.id = q.id
+                            AND c.expires_at > clock_timestamp() AND c.consumed_at IS NULL
+                            AND c.attempts_remaining > 0
+                        ) THEN NULL
+                    WHEN @outcome = 'failed_before_send' THEN 'failed'
+                    ELSE @outcome
+                END,
+                leased_until = NULL
+                WHERE q.id = @id AND q.leased_until > clock_timestamp()
+                RETURNING coalesce(dispatch_state, 'queued') AS state
+            )
+            INSERT INTO phone_verification_sms_outcomes (job_id, lease_id, outcome, response_state)
+            SELECT @id, @lease, @outcome, state FROM resolved
+            RETURNING response_state
+            """, connection, transaction);
+        command.Parameters.AddWithValue("id", id);
+        command.Parameters.AddWithValue("lease", request.LeaseId);
+        command.Parameters.AddWithValue("outcome", request.Outcome);
+        command.Parameters.AddWithValue("max_attempts", MaxDispatchAttempts);
+        if (await command.ExecuteScalarAsync(cancellation) is not string state)
+            return Conflict("lease_expired");
+
+        await transaction.CommitAsync(cancellation);
+        return Results.Ok(new OutcomeReceipt(id, request.Outcome, state));
+    }
+
+    private static async Task<LockedLease?> LockLeaseAsync(NpgsqlConnection connection,
+        NpgsqlTransaction transaction, Guid id, CancellationToken cancellation)
+    {
+        await using var command = new NpgsqlCommand("""
+            WITH locked AS MATERIALIZED (
+                SELECT lease_id, leased_until, dispatch_state
+                FROM phone_verification_sms_queue WHERE id = @id FOR UPDATE
+            )
+            SELECT lease_id, coalesce(leased_until > clock_timestamp(), false), dispatch_state FROM locked
+            """, connection, transaction);
+        command.Parameters.AddWithValue("id", id);
+        await using var reader = await command.ExecuteReaderAsync(cancellation);
+        if (!await reader.ReadAsync(cancellation))
+            return null;
+
+        return new LockedLease(reader.IsDBNull(0) ? null : reader.GetGuid(0),
+            reader.GetBoolean(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+    }
+
+    private static string? LeaseConflict(LockedLease? lease, Guid leaseId) =>
+        lease is null ? "lease_expired"
+        : lease.Id != leaseId ? "lease_superseded"
+        : !lease.Active ? "lease_expired"
+        : null;
+
+    private static IResult Conflict(string code) => Results.Conflict(new { Code = code });
+
     private async Task<IResult> AcknowledgeAsync(Guid id, SmsAcknowledgement request, CancellationToken cancellation)
     {
         var acknowledged = await AcknowledgeMessagesAsync([new SmsLease(id, request.LeaseId)], cancellation);
@@ -136,12 +256,13 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
                 FROM phone_verification_sms_queue q
                 JOIN unnest(@ids, @leases) AS requested(id, lease_id)
                     ON q.id = requested.id AND q.lease_id = requested.lease_id
-                WHERE q.leased_until > clock_timestamp()
+                WHERE q.leased_until > clock_timestamp() AND q.dispatch_state IS NULL
                 ORDER BY q.id
                 FOR UPDATE OF q
             )
             DELETE FROM phone_verification_sms_queue q USING matching m
             WHERE q.id = m.id AND q.lease_id = m.lease_id AND q.leased_until > clock_timestamp()
+                AND q.dispatch_state IS NULL
             RETURNING q.id
             """);
         command.Parameters.AddWithValue("ids", leases.Select(lease => lease.Id).ToArray());
@@ -158,6 +279,9 @@ internal sealed class PhoneVerificationSmsQueue(NpgsqlDataSource database, byte[
     private sealed record ClaimedSms(Guid Id, Guid LeaseId, string PhoneNumber, string Text,
         DateTimeOffset LeaseExpiresAt, DateTimeOffset ExpiresAt);
 
+    private sealed record LockedLease(Guid? Id, bool Active, string? State);
+    private sealed record OutcomeReceipt(Guid JobId, string Outcome, string State);
+    internal sealed record SmsOutcome(Guid LeaseId, string? Outcome);
     internal sealed record SmsAcknowledgement(Guid LeaseId);
     internal sealed record SmsLease(Guid Id, Guid LeaseId);
 }

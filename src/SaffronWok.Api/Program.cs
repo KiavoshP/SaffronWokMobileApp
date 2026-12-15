@@ -65,6 +65,7 @@ app.MapGet("/health/ready", async (HttpContext context, CancellationToken cancel
             SELECT to_regclass('phone_verification_challenges') IS NOT NULL
                 AND to_regclass('phone_verification_receipts') IS NOT NULL
                 AND to_regclass('phone_verification_sms_queue') IS NOT NULL
+                AND to_regclass('phone_verification_sms_outcomes') IS NOT NULL
                 AND to_regclass('customers') IS NOT NULL
                 AND to_regclass('customer_sessions') IS NOT NULL
             """);
