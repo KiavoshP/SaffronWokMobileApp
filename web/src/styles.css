@@ -97,3 +97,14 @@ dialog::backdrop{background:#000a}
 .account .PhoneInputCountry{align-self:stretch;margin:0;padding:0 10px;border-right:1px solid var(--border)}
 .account .PhoneInputCountrySelect{background:var(--surface);color:#fafafa}
 .account .PhoneInputInput{border:0;outline:none;background:transparent}
+.history{display:grid;gap:10px;margin-top:16px}
+.history-order{padding:12px}
+.history-line{display:flex;align-items:flex-start;gap:9px;padding-block:10px;border-top:1px solid var(--border)}
+.history-line details{flex:1;min-width:0}
+.history-photo{width:48px;height:48px;object-fit:cover;border-radius:9px}
+.history-line .history-add{margin:0;font-size:1.2rem;padding:3px 9px}
+.history summary{cursor:pointer}
+.draft-item{display:grid;gap:6px;margin-top:12px}
+.history-description{display:block;margin:4px 0 0 12px;color:var(--muted);font-size:.8rem}
+.reward-qr{display:grid;justify-items:center;gap:12px;padding:12px}
+.reward-qr img{width:min(100%,260px);height:auto}

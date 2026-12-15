@@ -12,7 +12,7 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
     private readonly string dummyPasswordHash = BCrypt.Net.BCrypt.HashPassword(
         Convert.ToHexString(RandomNumberGenerator.GetBytes(32)), 12);
 
-    public void Map(WebApplication app)
+    public void Map(WebApplication app, bool useLoyalty, RewardQrEndpoints? qr)
     {
         var group = app.MapGroup("/api/customer");
         group.AddEndpointFilter(async (context, next) =>
@@ -24,6 +24,12 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         group.MapPost("/login", LoginAsync).RequireRateLimiting("phone-verification");
         group.MapGet("/me", ProfileAsync);
         group.MapPost("/logout", LogoutAsync);
+        if (!useLoyalty)
+            return;
+        group.MapGet("/orders", OrdersAsync);
+        group.MapGet("/rewards", (HttpContext context, PosLoyaltyClient pos, CancellationToken cancellation) =>
+            RewardsAsync(context, pos, qr is not null, cancellation));
+        qr?.Map(app, group, ResolveProfileAsync);
     }
 
     private async Task<IResult> RegisterAsync(RegisterCustomer request, CancellationToken cancellation)
@@ -109,10 +115,15 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         return Results.Ok(new CustomerSession(token, customer));
     }
 
-    private async Task<IResult> ProfileAsync(HttpContext context, CancellationToken cancellation)
+    private async Task<IResult> ProfileAsync(HttpContext context, CancellationToken cancellation) =>
+        await ResolveProfileAsync(context, cancellation) is { } profile
+            ? Results.Ok(profile)
+            : Results.Unauthorized();
+
+    private async Task<CustomerProfile?> ResolveProfileAsync(HttpContext context, CancellationToken cancellation)
     {
         if (!TryReadBearer(context, out var hash))
-            return Results.Unauthorized();
+            return null;
 
         await using var command = database.CreateCommand("""
             UPDATE customer_sessions session
@@ -126,8 +137,47 @@ internal sealed class CustomerEndpoints(NpgsqlDataSource database, bool allowLoc
         command.Parameters.AddWithValue("allow_test", allowLocalTest);
         await using var reader = await command.ExecuteReaderAsync(cancellation);
         return await reader.ReadAsync(cancellation)
-            ? Results.Ok(new CustomerProfile(reader.GetGuid(0), reader.GetString(1), reader.GetString(2)))
-            : Results.Unauthorized();
+            ? new CustomerProfile(reader.GetGuid(0), reader.GetString(1), reader.GetString(2))
+            : null;
+    }
+
+    private Task<IResult> OrdersAsync(HttpContext context, PosLoyaltyClient pos, string? cursor, CancellationToken cancellation) =>
+        WithPosCustomerAsync(context, pos, async customer =>
+        {
+            if (cursor is not null && (!int.TryParse(cursor, System.Globalization.NumberStyles.None,
+                System.Globalization.CultureInfo.InvariantCulture, out var before) || before <= 0))
+                return Results.BadRequest(new { Code = "invalid_cursor" });
+
+            return Results.Ok(customer is { } reference
+                ? await pos.OrdersAsync(reference, cursor, cancellation)
+                : new CustomerOrderPage([], null));
+        }, cancellation);
+
+    private Task<IResult> RewardsAsync(HttpContext context, PosLoyaltyClient pos, bool qrEnabled, CancellationToken cancellation) =>
+        WithPosCustomerAsync(context, pos, async customer =>
+        {
+            if (customer is not { } reference)
+                return Results.Ok(new CustomerRewards(0, []));
+
+            var rewards = await pos.RewardsAsync(reference, cancellation);
+            return Results.Ok(new CustomerRewards(rewards.PointsBalance, rewards.Rewards, qrEnabled));
+        }, cancellation);
+
+    private async Task<IResult> WithPosCustomerAsync(HttpContext context, PosLoyaltyClient pos,
+        Func<Guid?, Task<IResult>> read, CancellationToken cancellation)
+    {
+        if (await ResolveProfileAsync(context, cancellation) is not { } profile)
+            return Results.Unauthorized();
+
+        try
+        {
+            return await read(await pos.LookupAsync(profile.PhoneNumber, cancellation));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or System.Text.Json.JsonException or InvalidDataException ||
+            exception is OperationCanceledException && !cancellation.IsCancellationRequested)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
     }
 
     private async Task<IResult> LogoutAsync(HttpContext context, CancellationToken cancellation)

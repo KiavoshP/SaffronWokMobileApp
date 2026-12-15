@@ -60,3 +60,15 @@ CREATE TABLE IF NOT EXISTS customer_sessions (
 );
 
 CREATE INDEX IF NOT EXISTS ix_customer_sessions_expires_at ON customer_sessions (expires_at);
+
+CREATE TABLE IF NOT EXISTS reward_qr_codes (
+    id uuid PRIMARY KEY,
+    customer_id uuid NOT NULL REFERENCES customers (id) ON DELETE CASCADE,
+    pos_customer_ref uuid NOT NULL,
+    tier_id integer NOT NULL CHECK (tier_id BETWEEN 1 AND 5),
+    token_hash bytea NOT NULL UNIQUE,
+    expires_at timestamptz NOT NULL,
+    checkout_id uuid,
+    pos_redemption_id uuid UNIQUE,
+    confirmed_at timestamptz
+);

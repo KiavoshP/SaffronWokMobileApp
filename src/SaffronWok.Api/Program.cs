@@ -8,6 +8,9 @@ using SaffronWok.Shared;
 
 var builder = WebApplication.CreateBuilder(args);
 var useSaffPosCatalog = SaffPosCatalog.Register(builder);
+var useLoyalty = PosLoyaltyClient.Register(builder);
+var loyaltyPosToken = builder.Configuration["Loyalty:PosToken"];
+var useRewardQr = useLoyalty && !string.IsNullOrEmpty(loyaltyPosToken);
 CatalogCache.Register(builder.Services);
 builder.Services.AddRateLimiter(options =>
 {
@@ -67,8 +70,10 @@ app.MapGet("/health/ready", async (HttpContext context, CancellationToken cancel
                 AND to_regclass('phone_verification_sms_queue') IS NOT NULL
                 AND to_regclass('phone_verification_sms_outcomes') IS NOT NULL
                 AND to_regclass('customers') IS NOT NULL
+                AND (NOT @reward_qr OR to_regclass('reward_qr_codes') IS NOT NULL)
                 AND to_regclass('customer_sessions') IS NOT NULL
             """);
+        command.Parameters.AddWithValue("reward_qr", useRewardQr);
         return await command.ExecuteScalarAsync(timeout.Token) is true
             ? Results.Ok()
             : Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
@@ -111,7 +116,8 @@ if (key is not null)
 
     var allowLocalTest = app.Environment.IsDevelopment() &&
         app.Configuration.GetValue<bool>("PhoneVerification:EnableLocalTestCode");
-    new CustomerEndpoints(database, allowLocalTest).Map(app);
+    var rewardQr = useRewardQr ? new RewardQrEndpoints(database, loyaltyPosToken!) : null;
+    new CustomerEndpoints(database, allowLocalTest).Map(app, useLoyalty, rewardQr);
     var smsQueue = workerToken is null ? null : new PhoneVerificationSmsQueue(database, key, workerToken);
     smsQueue?.Map(app);
     var endpoints = new PhoneVerificationEndpoints(database, key, smsQueue, allowLocalTest);

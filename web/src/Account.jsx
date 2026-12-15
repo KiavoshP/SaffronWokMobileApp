@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import PhoneInput, { isPossiblePhoneNumber } from 'react-phone-number-input';
 import flags from 'react-phone-number-input/flags';
 import 'react-phone-number-input/style.css';
+import { OrderHistory } from './CustomerViews';
 
 async function accountRequest(path, body, token) {
   const response = await fetch('/api/' + path, {
@@ -23,7 +24,7 @@ async function accountRequest(path, body, token) {
   return response.status === 204 ? null : response.json();
 }
 
-export default function Account({ session, setSession }) {
+export default function Account({ session, setSession, cart, setCart }) {
   const [step, setStep] = useState('sign-in');
   const [phone, setPhone] = useState();
   const [name, setName] = useState('');
@@ -85,7 +86,7 @@ export default function Account({ session, setSession }) {
   if (session) return <section className="surface message account">
     <h1>{session.profile.fullName}</h1>
     <p>{session.profile.phoneNumber}</p>
-    <p>Order history is coming soon.</p>
+    <OrderHistory key={session.token} token={session.token} cart={cart} setCart={setCart} />
     {error && <p role="alert">{error}</p>}
     <button disabled={busy} onClick={() => run(async () => {
       await accountRequest('customer/logout', undefined, session.token);

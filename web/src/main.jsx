@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { directions, eventDate, photoUrl, price, requestCatalog } from './catalog';
 import { defaultMenuEvent, homeEvents } from "./eventLocation";
 import './styles.css';
+import { Rewards } from './CustomerViews';
 const Account = lazy(() => import('./Account'));
 
 const tabs = ['Home', 'Menu', 'User', 'Rewards', 'Locator'];
@@ -196,6 +197,11 @@ function Locator({ events, focused, openMenu }) {
 function App() {
   const [tab, setTab] = useState(route);
   const [session, setSession] = useState(null);
+  const [cart, setCart] = useState([]);
+  function changeSession(next) {
+    setCart([]);
+    setSession(next);
+  }
   const [catalog, setCatalog] = useState(null);
   const [error, setError] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -249,9 +255,8 @@ function App() {
       </a>)}
     </nav>
     <main className="screen">
-      {tab === 'User' ? <Suspense fallback={<p role="status">Loading account…</p>}><Account session={session} setSession={setSession} /></Suspense>
-      : tab === 'Rewards' ? <><h1>SaffronWok Rewards</h1><section className="surface rewards message"><h2 className="eyebrow">🔥 Ember Club</h2>
-        <p>Provide your phone number at the register to collect points.</p><p>The Rewards page is coming soon.</p></section></>
+      {tab === 'User' ? <Suspense fallback={<p role="status">Loading account…</p>}><Account session={session} setSession={changeSession} cart={cart} setCart={setCart} /></Suspense>
+      : tab === 'Rewards' ? <Rewards key={session?.token || "guest"} token={session?.token} />
       : error ? <section className="surface message" role="status"><h1>Events could not load</h1><button onClick={() => { setError(false); setRetry(retry + 1); }}>Retry loading events</button></section>
       : !catalog ? <p role="status">Loading events…</p>
       : tab === 'Home' ? <Home events={homeEvents(events, visitorLocation)} specials={catalog.specials} openMenu={openMenu} openLocator={openLocator} />
