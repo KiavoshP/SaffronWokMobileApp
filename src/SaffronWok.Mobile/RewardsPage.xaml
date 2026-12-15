@@ -27,9 +27,10 @@
                     <VerticalStackLayout x:Name="pendingRewards" Spacing="6">
                         <Label Text="Provide your phone number at the register to collect points."
                                TextColor="{StaticResource TextPrimary}" />
-                        <Label Text="The Rewards page is coming soon."
+                        <Label x:Name="rewardStatus" Text="Sign in to see your rewards."
                                TextColor="{StaticResource TextPrimary}" />
                     </VerticalStackLayout>
+                    <VerticalStackLayout x:Name="customerRewards" Spacing="8" />
                     <VerticalStackLayout x:Name="sampleBalance" IsVisible="False" Spacing="6">
                         <Label x:Name="balance" FontSize="36" FontFamily="InterExtraBold" />
                         <Label x:Name="goal" FontSize="12" />

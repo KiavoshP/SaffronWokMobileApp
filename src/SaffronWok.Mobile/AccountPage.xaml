@@ -49,7 +49,8 @@
                             <Label x:Name="sessionStatus" Text="1-hour sliding session active"
                                    FontSize="12" TextColor="{StaticResource AccentEmeraldSoft}" />
                         </Border>
-                        <Label x:Name="orderPlaceholder" Text="Order history is coming soon." TextColor="{StaticResource TextMuted}" />
+                        <VerticalStackLayout x:Name="orderHistory" Spacing="10" />
+                        <VerticalStackLayout x:Name="draftCart" Spacing="10" />
                         <Button Text="Sign out" Clicked="SignOutClicked" />
                     </VerticalStackLayout>
                     <VerticalStackLayout x:Name="demoAccount" IsVisible="False" Spacing="10">

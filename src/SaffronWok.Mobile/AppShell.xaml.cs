@@ -29,8 +29,8 @@ public sealed partial class AppShell : Shell
         locator = new EventPage(catalog, item => OpenMenuAsync(item));
         homeTab = AddTab("Home", "home", new HomePage(catalog, OpenMenuAsync, ShowLocator));
         menuTab = AddTab("Menu", "menu", menu);
-        AddTab("User", "user", new AccountPage(catalog.Api));
-        AddTab("Rewards", "rewards", new RewardsPage());
+        AddTab("User", "user", new AccountPage(catalog.Api, () => navigation.CurrentItem = menuTab));
+        AddTab("Rewards", "rewards", new RewardsPage(catalog.Api));
         locatorTab = AddTab("Locator", "locator", locator);
         var splash = new SplashPage(catalog, ShowMainNavigation);
         SetNavBarIsVisible(splash, false);

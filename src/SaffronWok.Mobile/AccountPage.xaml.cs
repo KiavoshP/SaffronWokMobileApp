@@ -9,8 +9,9 @@ namespace SaffronWok.Mobile;
 
 public sealed partial class AccountPage : ContentPage
 {
-    private const string SessionKey = "saffronwok-customer-token";
+    internal const string SessionKey = "saffronwok-customer-token";
     private readonly HttpClient api;
+    private readonly Action showMenu;
     private string? token;
     private string? receipt;
     private bool registering;
@@ -19,15 +20,15 @@ public sealed partial class AccountPage : ContentPage
     private CancellationTokenSource? orderPolling;
     private IReadOnlyList<DemoOrder> displayedActiveOrders = [];
 
-    internal AccountPage(HttpClient api)
+    internal AccountPage(HttpClient api, Action showMenu)
     {
         this.api = api;
+        this.showMenu = showMenu;
         InitializeComponent();
         if (DemoData.Enabled)
         {
             credentials.IsVisible = false;
             demoAccount.IsVisible = true;
-            orderPlaceholder.IsVisible = false;
             sessionStatus.Text = "Sample session · 1-hour sliding session active";
             foreach (var order in DemoData.Orders.Where(order => !order.IsActive))
                 pastOrders.Children.Add(CreateOrderCard(order));
@@ -66,6 +67,7 @@ public sealed partial class AccountPage : ContentPage
             response.EnsureSuccessStatusCode();
             ShowProfile(await response.Content.ReadFromJsonAsync<CustomerProfile>() ??
                 throw new HttpRequestException("Missing customer profile."));
+            await LoadHistoryAsync();
         });
     }
 
@@ -197,6 +199,7 @@ public sealed partial class AccountPage : ContentPage
         password.Text = "";
         ShowProfile(result.Profile);
         await SecureStorage.Default.SetAsync(SessionKey, token);
+        await LoadHistoryAsync();
     });
 
     private void PreviewClicked(object? sender, EventArgs args)
@@ -286,6 +289,142 @@ public sealed partial class AccountPage : ContentPage
         }
     }
 
+    private async Task LoadHistoryAsync()
+    {
+        if (token is not { } currentToken)
+            return;
+
+        orderHistory.Children.Clear();
+        orderHistory.Children.Add(new Label { Text = "Order history", FontFamily = "InterBold" });
+        CustomerOrderPage? history;
+        try
+        {
+            history = await CustomerActivity.LoadAsync<CustomerOrderPage>(api, "orders", currentToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            history = null;
+        }
+
+        if (token != currentToken)
+            return;
+        if (history?.Orders is not { } orders)
+        {
+            orderHistory.Children.Add(new Label { Text = "Order history is temporarily unavailable." });
+            return;
+        }
+        if (orders.Count == 0)
+        {
+            var orderNow = new Button { Text = "Order now" };
+            orderNow.Clicked += (_, _) => showMenu();
+            orderHistory.Children.Add(orderNow);
+            return;
+        }
+
+        AppendHistory(orders, currentToken, history.NextCursor);
+    }
+
+    private void AppendHistory(IReadOnlyList<CustomerOrder> orders, string currentToken, string? cursor)
+    {
+        foreach (var order in orders)
+        {
+            var rows = new VerticalStackLayout { Spacing = 8 };
+            rows.Children.Add(new Label
+            {
+                Text = $"Order {order.OrderNumber ?? order.OrderId} · {order.Status} · {order.PlacedAt:d}",
+                FontFamily = "InterBold"
+            });
+            foreach (var line in order.Items)
+                rows.Children.Add(CreateHistoryLine(line));
+
+            orderHistory.Children.Add(new Border { Padding = 12, Content = rows });
+        }
+
+        if (cursor is null)
+            return;
+
+        var more = new Button { Text = "Load older orders" };
+        more.Clicked += async (_, _) =>
+        {
+            more.IsEnabled = false;
+            try
+            {
+                var page = await CustomerActivity.LoadAsync<CustomerOrderPage>(api,
+                    "orders?cursor=" + Uri.EscapeDataString(cursor), currentToken);
+                if (token != currentToken || !orderHistory.Children.Contains(more))
+                    return;
+                if (page?.Orders is not { } items)
+                    throw new HttpRequestException("Missing order page.");
+
+                orderHistory.Children.Remove(more);
+                AppendHistory(items, currentToken, page.NextCursor);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+            {
+                more.Text = "Retry loading older orders";
+                more.IsEnabled = true;
+            }
+        };
+        orderHistory.Children.Add(more);
+    }
+
+    private View CreateHistoryLine(CustomerOrderLine line)
+    {
+        var details = new VerticalStackLayout { IsVisible = false, Spacing = 4 };
+        if (!string.IsNullOrWhiteSpace(line.Notes))
+            details.Children.Add(new Label { Text = line.Notes });
+        var edit = new Button { Text = "Copy and edit" };
+        edit.Clicked += (_, _) => AddToDraft(line);
+        details.Children.Add(edit);
+
+        var summary = new Button { Text = $"{line.Quantity} × {line.Name}", HorizontalOptions = LayoutOptions.Fill };
+        summary.Clicked += (_, _) => details.IsVisible = !details.IsVisible;
+        var add = new Button { Text = "+" };
+        SemanticProperties.SetDescription(add, $"Add {line.Name} to the draft cart");
+        add.Clicked += (_, _) => AddToDraft(line);
+        var row = new Grid { ColumnSpacing = 6, ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) } };
+        row.Add(summary);
+        row.Add(add, column: 1);
+
+        var content = new VerticalStackLayout { Spacing = 6 };
+        var photo = DishPhoto.ForMenu(new MenuDish(line.Name, 0, PhotoUrl: line.PhotoUrl, ThumbnailUrl: line.ThumbnailUrl));
+        if (photo is not null)
+            content.Children.Add(new Image { Source = photo, HeightRequest = 48, WidthRequest = 48,
+                HorizontalOptions = LayoutOptions.Start, Aspect = Aspect.AspectFill });
+        content.Children.Add(row);
+        if (!string.IsNullOrWhiteSpace(line.Description))
+            content.Children.Add(new Label { Text = line.Description, FontSize = 12 });
+        content.Children.Add(details);
+        return content;
+    }
+
+    private void AddToDraft(CustomerOrderLine line)
+    {
+        if (draftCart.Children.Count == 0)
+        {
+            draftCart.Children.Add(new Label { Text = "Draft cart", FontFamily = "InterBold" });
+            draftCart.Children.Add(new Label { Text = "Ordering and checkout are coming soon." });
+        }
+
+        var quantity = new Stepper { Minimum = 1, Maximum = 99, Value = Math.Clamp(line.Quantity, 1, 99) };
+        var quantityLabel = new Label { Text = $"Quantity: {quantity.Value:0}" };
+        quantity.ValueChanged += (_, args) => quantityLabel.Text = $"Quantity: {args.NewValue:0}";
+        var remove = new Button { Text = "Remove" };
+        var item = new VerticalStackLayout
+        {
+            Spacing = 6,
+            Children = { new Label { Text = line.Name, FontFamily = "InterBold" }, quantityLabel, quantity,
+                new Entry { Text = line.Notes, Placeholder = "Notes", MaxLength = 250 }, remove }
+        };
+        remove.Clicked += (_, _) =>
+        {
+            draftCart.Children.Remove(item);
+            if (draftCart.Children.Count == 2)
+                draftCart.Children.Clear();
+        };
+        draftCart.Children.Add(item);
+    }
+
     private void ShowProfile(CustomerProfile profile)
     {
         heading.Text = profile.FullName;
@@ -297,6 +436,8 @@ public sealed partial class AccountPage : ContentPage
     private void ClearSession()
     {
         token = null;
+        orderHistory.Children.Clear();
+        draftCart.Children.Clear();
         SecureStorage.Default.Remove(SessionKey);
         profilePanel.IsVisible = false;
         credentials.IsVisible = true;
