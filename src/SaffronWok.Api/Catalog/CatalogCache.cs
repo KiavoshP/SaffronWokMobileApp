@@ -7,6 +7,7 @@ namespace SaffronWok.Api.Catalog;
 
 internal static class CatalogCache
 {
+    public const string WebsiteCors = "public-catalog-website";
     private const string Policy = "catalog";
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
 
@@ -15,7 +16,7 @@ internal static class CatalogCache
         options.SizeLimit = 16 * 1024 * 1024;
         options.MaximumBodySize = 512 * 1024;
         options.AddPolicy(Policy, policy => policy.Expire(TimeSpan.FromSeconds(30))
-            .SetVaryByQuery("eventId").Tag(Policy));
+            .SetVaryByQuery("eventId").SetVaryByHeader("Origin").Tag(Policy));
     });
 
     public static RouteGroupBuilder CacheCatalog(this RouteGroupBuilder group)

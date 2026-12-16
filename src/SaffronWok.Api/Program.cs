@@ -12,6 +12,8 @@ var useLoyalty = PosLoyaltyClient.Register(builder);
 var loyaltyPosToken = builder.Configuration["Loyalty:PosToken"];
 var useRewardQr = useLoyalty && !string.IsNullOrEmpty(loyaltyPosToken);
 CatalogCache.Register(builder.Services);
+builder.Services.AddCors(options => options.AddPolicy(CatalogCache.WebsiteCors, policy =>
+    policy.WithOrigins("https://www.saffronwok.com").WithMethods("GET").WithHeaders("If-None-Match")));
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -50,6 +52,22 @@ if (useReverseProxy)
 var app = builder.Build();
 if (useReverseProxy)
     app.UseForwardedHeaders();
+app.UseRouting();
+app.Use(async (context, next) =>
+{
+    if (context.GetEndpoint()?.Metadata.GetMetadata<Microsoft.AspNetCore.Cors.Infrastructure.IEnableCorsAttribute>()
+        ?.PolicyName == CatalogCache.WebsiteCors)
+    {
+        context.Response.OnStarting(() =>
+        {
+            if (!context.Response.Headers.GetCommaSeparatedValues("Vary").Contains("Origin", StringComparer.OrdinalIgnoreCase))
+                context.Response.Headers.AppendCommaSeparatedValues("Vary", "Origin");
+            return Task.CompletedTask;
+        });
+    }
+    await next(context);
+});
+app.UseCors();
 app.UseRateLimiter();
 app.UseOutputCache();
 
@@ -95,11 +113,16 @@ else if (app.Environment.IsDevelopment())
         var menu = eventId is null ? null : DevelopmentCatalog.Menus.GetValueOrDefault(eventId);
         return Results.Ok(new DiscoveryBootstrap(DevelopmentCatalog.Events, menu, DevelopmentCatalog.Specials, menu?.EventId));
     });
-    catalog.MapGet("/events", () => Results.Ok(DevelopmentCatalog.Events));
+    catalog.MapGet("/events", () => Results.Ok(DevelopmentCatalog.Events)).RequireCors(CatalogCache.WebsiteCors);
     catalog.MapGet("/events/{eventId}/menu", (string eventId) =>
         DevelopmentCatalog.Menus.TryGetValue(eventId, out var menu)
             ? Results.Ok(menu)
-            : Results.NotFound());
+            : Results.NotFound()).RequireCors(CatalogCache.WebsiteCors);
+}
+if (useSaffPosCatalog || app.Environment.IsDevelopment())
+{
+    foreach (var route in new[] { "/api/events", "/api/events/{eventId}/menu" })
+        app.MapMethods(route, [HttpMethods.Options], () => Results.NoContent()).RequireCors(CatalogCache.WebsiteCors);
 }
 
 if (key is not null)

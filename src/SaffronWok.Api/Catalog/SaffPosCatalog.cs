@@ -93,12 +93,12 @@ internal sealed class SaffPosCatalog(HttpClient client)
         {
             var response = await catalog.GetCatalogAsync(null, cancellation);
             return Results.Ok(DiscoveryEvents(response!.Events));
-        });
+        }).RequireCors(CatalogCache.WebsiteCors);
         group.MapGet("/events/{eventId}/menu", async (string eventId, SaffPosCatalog catalog, CancellationToken cancellation) =>
         {
             var menu = await catalog.GetMenuAsync(eventId, cancellation);
             return menu is null ? Results.NotFound() : Results.Ok(ToMenu(menu));
-        });
+        }).RequireCors(CatalogCache.WebsiteCors);
     }
 
     private async Task<DiscoveryBootstrap?> BootstrapAsync(string? eventId, CancellationToken cancellation)
